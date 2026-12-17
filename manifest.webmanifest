@@ -1,0 +1,24 @@
+{
+  "name": "Magazzino",
+  "short_name": "Magazzino",
+  "description": "Gestionale di magazzino: codici a barre e QR, vendite, varianti, etichette e Shopify.",
+  "lang": "it",
+  "start_url": "./#cassa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2433d6",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Vendi", "url": "./#cassa" },
+    { "name": "Prodotti", "url": "./#prodotti" },
+    { "name": "Report", "url": "./#report" }
+  ]
+}

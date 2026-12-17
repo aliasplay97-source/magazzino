@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Magazzino</title>
+<meta name="description" content="Gestionale di magazzino per il telefono: scansione di codici a barre e QR, vendite e carichi, varianti, etichette e Shopify.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d17" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Magazzino">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 10v12M11 10v12M14.5 10v12M18 10v12M20.5 10v12M24 10v12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <div><b id="storeName">Magazzino</b><small id="viewName">Cassa</small></div>
+  </div>
+  <button class="savebtn" id="saveBtn" type="button" aria-live="polite"></button>
+</header>
+
+<main>
+  <!-- ======================= CASSA ======================= -->
+  <section id="v-cassa" class="view">
+    <div class="seg" id="modes" role="tablist" aria-label="Operazione">
+      <button data-m="sale" type="button">Vendi</button>
+      <button data-m="load" type="button">Carica</button>
+      <button data-m="return" type="button">Reso</button>
+      <button data-m="count" type="button">Conta</button>
+      <button data-m="info" type="button">Info</button>
+    </div>
+
+    <button class="scanhero" id="scanBtn" type="button">
+      <span class="scanicon"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13.5 8v8M17 8v8"/></svg></span>
+      <span class="scantext"><b>Scansiona</b><small id="scanHint">Fotocamera · codici a barre e QR</small></span>
+      <span class="modechip" id="modeChip">Vendita</span>
+    </button>
+
+    <div class="entry">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="codeIn" placeholder="Codice o nome prodotto" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      </div>
+      <div class="stepper" id="qtyStep"><button type="button" data-d="-1" aria-label="Meno">−</button><input id="qtyIn" type="number" inputmode="numeric" value="1" min="1" aria-label="Quantità"><button type="button" data-d="1" aria-label="Più">+</button></div>
+    </div>
+    <div class="suggest" id="suggest"></div>
+    <label class="toggle" id="instantRow"><input type="checkbox" id="instant"><span id="instantLbl">Applica subito a ogni lettura</span></label>
+
+    <div id="current"></div>
+    <div id="cart"></div>
+    <div id="countBox"></div>
+    <div id="session"></div>
+  </section>
+
+  <!-- ======================= PRODOTTI ======================= -->
+  <section id="v-prodotti" class="view" hidden>
+    <div class="vhead"><h1>Prodotti</h1><button class="btn primary" id="newProd" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuovo</button></div>
+    <div class="searchbox big"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pSearch" type="search" placeholder="Cerca nome, variante, codice, SKU…" autocomplete="off"></div>
+    <div class="chips" id="pFilter">
+      <button class="chip" data-f="all" type="button">Tutti</button>
+      <button class="chip" data-f="low" type="button">Sotto scorta</button>
+      <button class="chip" data-f="out" type="button">Esauriti</button>
+    </div>
+    <div class="chips" id="pCats"></div>
+    <div class="listmeta"><span id="pCount"></span><select id="pSort" aria-label="Ordina"><option value="name">Nome A–Z</option><option value="stock">Giacenza più bassa</option><option value="recent">Modificati di recente</option><option value="value">Valore più alto</option></select></div>
+    <div id="pList" class="plist"></div>
+  </section>
+
+  <!-- ======================= REPORT ======================= -->
+  <section id="v-report" class="view" hidden>
+    <div class="vhead"><h1>Report</h1></div>
+    <div class="chips" id="rPeriod">
+      <button class="chip" data-p="1" type="button">Oggi</button>
+      <button class="chip" data-p="7" type="button">7 giorni</button>
+      <button class="chip" data-p="30" type="button">30 giorni</button>
+      <button class="chip" data-p="90" type="button">90 giorni</button>
+    </div>
+    <div class="kpis" id="rKpis"></div>
+    <div class="card" id="rChart"></div>
+    <div class="card" id="rTop"></div>
+    <div class="card" id="rReorder"></div>
+    <div class="card" id="rStock"></div>
+  </section>
+
+  <!-- ======================= STORICO ======================= -->
+  <section id="v-storico" class="view" hidden>
+    <div class="vhead"><h1>Storico</h1><button class="btn" id="mvExport" type="button">Esporta</button></div>
+    <div class="searchbox big"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="mSearch" type="search" placeholder="Cerca prodotto o nota…" autocomplete="off"></div>
+    <div class="chips" id="mFilter">
+      <button class="chip" data-f="" type="button">Tutti</button>
+      <button class="chip" data-f="sale" type="button">Vendite</button>
+      <button class="chip" data-f="load" type="button">Carichi</button>
+      <button class="chip" data-f="return" type="button">Resi</button>
+      <button class="chip" data-f="adjust" type="button">Rettifiche</button>
+    </div>
+    <div id="mList"></div>
+  </section>
+
+  <!-- ======================= ALTRO ======================= -->
+  <section id="v-altro" class="view" hidden>
+    <div class="vhead"><h1>Altro</h1></div>
+
+    <div class="card stack" id="installCard">
+      <h3>Installa e condividi</h3>
+      <p class="muted small" id="installText">Aggiungi l'app alla schermata Home: si apre a tutto schermo e funziona anche senza internet.</p>
+      <div class="two"><button class="btn primary" id="installBtn" type="button">Installa app</button><button class="btn" id="shareApp" type="button">Condividi link</button></div>
+    </div>
+
+    <div class="card stack">
+      <h3>Etichette da stampare</h3>
+      <div class="two">
+        <label class="field"><span>Formato</span><select id="lFmt">
+          <option value="a4-3x8">A4 · 3×8 (70×37 mm)</option>
+          <option value="a4-4x10">A4 · 4×10 (48×25 mm)</option>
+          <option value="a4-5x13">A4 · 5×13 (38×21 mm)</option>
+          <option value="r-50x30">Rotolo 50×30 mm</option>
+          <option value="r-40x25">Rotolo 40×25 mm</option>
+          <option value="r-62x29">Rotolo 62×29 mm</option>
+          <option value="r-30x20">Gioielli 30×20 mm</option>
+        </select></label>
+        <label class="field"><span>Codice</span><select id="lCode"><option value="bar">Codice a barre</option><option value="qr">QR code</option><option value="both">Barre + QR</option></select></label>
+      </div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="lPrice" checked><span>Stampa il prezzo</span></label>
+        <label class="toggle"><input type="checkbox" id="lStore"><span>Stampa il nome del negozio</span></label>
+        <label class="toggle"><input type="checkbox" id="lPerPiece"><span>Un'etichetta per ogni pezzo in giacenza</span></label>
+      </div>
+      <button class="btn primary block" id="labelsBtn" type="button">Scegli i prodotti e crea il PDF</button>
+    </div>
+
+    <div class="card stack">
+      <h3>Shopify</h3>
+      <p class="muted small">Scambio con i file CSV ufficiali di Shopify, varianti comprese.</p>
+      <label class="btn block">Importa CSV esportato da Shopify<input type="file" id="shopIn" accept=".csv,text/csv" hidden></label>
+      <button class="btn block" id="shopOut" type="button">Crea CSV da importare in Shopify</button>
+      <details class="help"><summary>Come si fa</summary>
+        <ol><li>In Shopify apri <b>Prodotti → Esporta</b>, scegli “Tutti i prodotti” e “CSV per Excel o altri programmi”.</li>
+        <li>Qui tocca <b>Importa CSV</b>: prodotti, varianti, codici, prezzi, foto e quantità vengono caricati.</li>
+        <li>Per riportare in Shopify codici e quantità: <b>Crea CSV</b>, poi in Shopify <b>Prodotti → Importa</b> con “Sovrascrivi i prodotti con lo stesso handle”.</li></ol></details>
+    </div>
+
+    <div class="card stack">
+      <h3>Archivio</h3>
+      <p class="muted small" id="backupInfo"></p>
+      <div class="two"><button class="btn primary" id="backupBtn" type="button">Salva backup</button><label class="btn">Apri backup<input type="file" id="restoreIn" accept=".json,application/json" hidden></label></div>
+      <div class="two"><button class="btn" id="prodCsv" type="button">Prodotti in CSV</button><button class="btn danger" id="wipeBtn" type="button">Cancella tutto</button></div>
+      <p class="muted tiny">Il backup è un unico file con prodotti, foto, varianti, movimenti e impostazioni. Puoi mandarlo su WhatsApp o per email: chi lo apre con questa app ritrova tutto il magazzino.</p>
+    </div>
+
+    <div class="card stack">
+      <h3>Impostazioni</h3>
+      <label class="field"><span>Nome del negozio</span><input id="sStore" autocomplete="off"></label>
+      <div class="two">
+        <label class="field"><span>Valuta</span><select id="sCur"><option>EUR</option><option>CHF</option><option>USD</option><option>GBP</option></select></label>
+        <label class="field"><span>Scorta minima</span><input id="sMin" type="number" inputmode="numeric" min="0"></label>
+      </div>
+      <label class="field"><span>Prefisso dei codici EAN generati</span><input id="sPrefix" class="mono" inputmode="numeric" maxlength="5"></label>
+      <label class="field"><span>Salvataggio</span><select id="sSave"><option value="manual">Manuale: salvo io con il pulsante Salva</option><option value="auto">Automatico a ogni modifica</option></select></label>
+      <label class="field"><span>Tema</span><select id="sTheme"><option value="">Automatico</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select></label>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" id="sNeg"><span>Consenti la vendita con giacenza zero</span></label>
+        <label class="toggle"><input type="checkbox" id="sSound"><span>Suono alla lettura</span></label>
+        <label class="toggle"><input type="checkbox" id="sVibe"><span>Vibrazione alla lettura</span></label>
+      </div>
+      <button class="btn primary block" id="sSaveBtn" type="button">Applica impostazioni</button>
+    </div>
+    <p class="muted tiny center" id="appInfo"></p>
+  </section>
+</main>
+
+<div class="pendbar" id="pendBar" hidden>
+  <span class="pdot"></span><span id="pendText" class="grow"></span>
+  <button class="btn sm ghost" id="pendReview" type="button">Rivedi</button>
+  <button class="btn sm primary" id="pendSave" type="button">Salva</button>
+</div>
+
+<nav class="tabs" id="tabs">
+  <a href="#cassa" data-v="cassa"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13.5 8v8M17 8v8"/></svg><span>Cassa</span></a>
+  <a href="#prodotti" data-v="prodotti"><svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Prodotti</span></a>
+  <a href="#report" data-v="report"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Report</span></a>
+  <a href="#storico" data-v="storico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span>Storico</span></a>
+  <a href="#altro" data-v="altro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Altro</span></a>
+</nav>
+</div>
+
+<!-- scanner a tutto schermo -->
+<div class="scanner" id="scanner" hidden>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scanmask"><div class="scanframe" id="scanFrame"><i></i><i></i><i></i><i></i><span class="laser"></span></div></div>
+  <div class="scantop">
+    <button class="round" id="scanClose" type="button" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <span class="scanmode" id="scanMode">Vendita</span>
+    <button class="round" id="scanTorch" type="button" aria-label="Torcia" hidden><svg viewBox="0 0 24 24"><path d="M9 2h6l-1 7h4l-8 13 1-9H7l2-11Z"/></svg></button>
+  </div>
+  <div class="scanbottom">
+    <div class="scanresult" id="scanResult"></div>
+    <div class="scanctl">
+      <button class="round" id="scanPhoto" type="button" aria-label="Scatta una foto"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <div class="scanmsg" id="scanMsg">Inquadra il codice a barre o il QR</div>
+      <button class="round" id="scanFlip" type="button" aria-label="Cambia fotocamera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5.5-1.6M15 13a3 3 0 0 1-5.5 1.6M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="photoShot" accept="image/*" capture="environment" hidden>
+<input type="file" id="photoPick" accept="image/*" hidden>
+<div id="sheets"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/scanner.js"></script>
+<script src="js/codes.js"></script>
+<script src="js/app.js"></script>
+<script src="js/products.js"></script>
+<script src="js/views.js"></script>
+<script src="js/io.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

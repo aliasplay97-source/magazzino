@@ -1,0 +1,85 @@
+# Magazzino: l'app per il telefono
+
+Gestionale di magazzino che si installa sul telefono. Non serve Claude, non serve un account e non c'è nessun server da tenere acceso. È fatto di soli file: si mette online una volta e poi si passa il link a chi si vuole.
+
+## Cosa fa
+
+- **Scansione dal vivo** con la fotocamera, sia codici a barre (EAN, UPC, Code 128…) sia QR. Hai mirino, torcia, cambio fotocamera e la foto come ripiego. Funziona anche una pistola scanner Bluetooth o USB.
+- **Cassa** con cinque modalità: Vendi, Carica, Reso, Conta (inventario fisico) e Info.
+  - Puoi applicare l'operazione subito a ogni lettura, oppure usare il **carrello** con sconto (in € o in %) e metodo di pagamento.
+  - Ogni operazione si può annullare.
+- **Varianti vere**, fino a 3 opzioni per prodotto (per esempio *Colore cuore*: Rosa, Bianco). Ogni variante ha la sua giacenza, il suo prezzo e costo, il suo codice a barre e QR, il suo SKU, la sua posizione e la sua foto. Se il cuore rosa finisce, il bianco resta disponibile.
+- **Salvataggio quando decidi tu.** Le modifiche si accumulano e premi **Salva** quando vuoi.
+  - Con **Rivedi** vedi l'elenco delle modifiche, con **Annulla tutte le modifiche** torni all'ultimo salvataggio.
+  - Se l'app si chiude prima del salvataggio, alla riapertura ritrovi le modifiche in sospeso.
+  - Nelle impostazioni puoi passare al salvataggio automatico.
+- **Codici generati in automatico**: EAN-13 validi (prefisso modificabile) e SKU. Codici a barre e QR si possono condividere come immagine.
+- **Etichette in PDF**:
+  - formati: fogli A4 3×8, 4×10 e 5×13; rotoli 50×30, 40×25 e 62×29; etichette gioielli 30×20;
+  - codice: a barre, QR, oppure entrambi;
+  - si può stampare il prezzo e il nome del negozio, e chiedere un'etichetta per ogni pezzo in giacenza.
+- **Report**:
+  - incasso, pezzi venduti, margine e scontrino medio, confrontati con il periodo precedente;
+  - grafico dell'incasso e classifica dei più venduti;
+  - lista "da riordinare" da mandare su WhatsApp;
+  - valore del magazzino.
+- **Storico** di tutti i movimenti, con ricerca, filtri ed esportazione in CSV.
+- **Shopify**: importa il CSV di prodotti esportato da Shopify (con varianti, codici, prezzi, quantità e foto) e crea il CSV da reimportare in Shopify.
+- **Backup**: un unico file con tutto il magazzino, foto comprese. Si può mandare su WhatsApp o per email e aprire su un altro telefono.
+- Funziona **offline**, ha il **tema scuro** automatico e si **installa** sulla schermata Home.
+
+## Metterla online (una volta sola)
+
+L'app deve stare su un indirizzo **https**, perché il telefono concede la fotocamera solo a pagine sicure. Basta un hosting gratuito per siti statici.
+
+**Netlify Drop (dal computer, 1 minuto)**
+1. Estrai lo zip.
+2. Apri `app.netlify.com/drop` e trascina dentro la cartella `magazzino-app`.
+3. Crea l'account gratuito quando lo chiede, così il sito non scade.
+4. Ricevi un link del tipo `https://nome-a-caso.netlify.app`, e puoi cambiare il nome dalle impostazioni del sito.
+
+**GitHub Pages**
+1. Crea un repository e carica tutti i file di questa cartella.
+2. Vai in **Settings → Pages**, scegli *Deploy from a branch*, poi `main` e `/ (root)`.
+3. Il link sarà `https://tuonome.github.io/nome-repository/`.
+
+Vanno bene anche Cloudflare Pages, Vercel o qualunque hosting che serva file statici in https.
+
+## Installarla sul telefono
+
+- **Android (Chrome):** apri il link, poi menu **⋮ → Installa app**. In alternativa vai in **Altro → Installa app** dentro l'app.
+- **iPhone (Safari):** apri il link, tocca **Condividi → Aggiungi alla schermata Home**.
+
+## Passarla ad altri
+
+Manda il link (in **Altro → Condividi link**). Ognuno avrà il **suo** magazzino sul proprio telefono.
+
+Per dare a qualcuno anche i tuoi prodotti: **Altro → Salva backup**, mandagli il file, e lui lo apre con **Altro → Apri backup**. Può scegliere *Sostituisci* oppure *Unisci*.
+
+## Dove sono i dati
+
+Tutto resta **sul telefono**, nell'archivio del browser: niente viene inviato a internet.
+
+Fai un **backup ogni tanto**: l'app te lo ricorda. Lo stesso vale prima di cambiare telefono o di cancellare i dati del browser.
+
+## Shopify passo passo
+
+1. In Shopify vai in **Prodotti → Esporta**, scegli *Tutti i prodotti* e *CSV per Excel o altri programmi*.
+2. Nell'app: **Altro → Importa CSV esportato da Shopify**. I prodotti già presenti vengono aggiornati (li riconosce da handle, codice o SKU) e quelli nuovi vengono aggiunti.
+3. Per riportare in Shopify codici, prezzi e quantità: **Altro → Crea CSV da importare in Shopify**. Poi in Shopify **Prodotti → Importa**, spuntando *Sovrascrivi i prodotti con lo stesso handle*.
+
+Le foto scattate con l'app non viaggiano nel CSV: in Shopify vanno caricate dalla scheda prodotto. Le foto che arrivano da Shopify invece si vedono anche nell'app.
+
+## Struttura dei file
+
+```
+index.html            pagina dell'app
+css/app.css           grafica
+js/                   logica (archivio, scanner, cassa, prodotti, report, Shopify)
+vendor/               librerie incluse: ZXing (lettura codici), bwip-js (generazione codici), jsPDF (PDF)
+fonts/inter.woff2     carattere Inter
+sw.js                 funzionamento offline
+manifest.webmanifest  installazione come app
+```
+
+Librerie open source: ZXing (Apache 2.0), bwip-js (MIT), jsPDF (MIT), Inter (SIL OFL).

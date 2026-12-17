@@ -1,0 +1,77 @@
+'use strict';
+/* Avvio, navigazione, offline. */
+
+const VIEWS = { cassa: 'Cassa', prodotti: 'Prodotti', report: 'Report', storico: 'Storico', altro: 'Altro' };
+
+function route() {
+  const v = location.hash.slice(1);
+  UI.view = VIEWS[v] ? v : 'cassa';
+  Object.keys(VIEWS).forEach((k) => { $('#v-' + k).hidden = k !== UI.view; });
+  $$('#tabs a').forEach((a) => (a.dataset.v === UI.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $('#viewName').textContent = VIEWS[UI.view];
+  render();
+  scrollTo(0, 0);
+}
+function render() {
+  renderSaveState();
+  if (UI.view === 'cassa') {
+    renderModes(); renderSession();
+    if (UI.current) { const p = S.products.get(UI.current.pid); if (p && p.variants.some((v) => v.id === UI.current.vid)) { if (!$('#current').firstChild) showCurrent(UI.current.pid, UI.current.vid); } else { $('#current').innerHTML = ''; UI.current = null; } }
+  }
+  if (UI.view === 'prodotti') renderProducts();
+  if (UI.view === 'report') renderReport();
+  if (UI.view === 'storico') renderMoves();
+  if (UI.view === 'altro') renderAltro();
+}
+addEventListener('hashchange', route);
+// foto non raggiungibili (es. link Shopify senza connessione): mostra il segnaposto
+document.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && t.classList.contains('thumb')) { const s = document.createElement('span'); s.className = t.className; s.innerHTML = ICON.img; t.replaceWith(s); }
+}, true);
+addEventListener('store:change', () => {
+  renderSaveState();
+  // aggiorna l'elenco visibile senza perdere la posizione
+  if (UI.view === 'prodotti') renderProducts();
+  if (UI.view === 'storico') renderMoves();
+  if (UI.view === 'cassa') { renderCart(); renderCount(); }
+});
+
+// lettore esterno: funziona da qualunque schermata
+Wedge.onCode = (code) => {
+  if (!$('#scanner').hidden) return;
+  if (sheetStack.length) closeAllSheets();
+  if (UI.view !== 'cassa') location.hash = '#cassa';
+  handleCode(code);
+};
+
+// prima di chiudere: avvisa se ci sono modifiche non salvate (restano comunque nella bozza)
+addEventListener('beforeunload', (e) => { if (pendingCount()) { writeDraft(); e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && pendingCount()) writeDraft(); });
+
+async function boot() {
+  UI.mode = MODES[pref('mode')] ? pref('mode') : 'sale';
+  UI.instant = pref('instant') !== '0';
+  const lf = pref('lfmt'), lc = pref('lcode'); if (lf) $('#lFmt').value = lf; if (lc) $('#lCode').value = lc;
+  loadUiState();
+  Wedge.init();
+  try {
+    await loadAll();
+  } catch (e) {
+    document.querySelector('main').innerHTML = `<div class="empty">${ICON.warn}<h2>Archivio non disponibile</h2><p class="muted">${esc(e.message)}</p><p class="small muted">Se usi la navigazione in incognito, apri l'app in una finestra normale.</p></div>`;
+    return;
+  }
+  applyTheme();
+  const restored = await applyDraft();
+  route();
+  if (restored) toast(restored === 1 ? 'Ritrovata 1 modifica non salvata dall\'ultima volta' : `Ritrovate ${restored} modifiche non salvate dall'ultima volta`, '', { label: 'Rivedi', run: pendingSheet });
+  // chiede al browser di non cancellare l'archivio quando manca spazio
+  try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* */ }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // promemoria backup
+  if (S.products.size && (!S.cfg.lastBackup || Date.now() - S.cfg.lastBackup > 14 * 864e5) && !sessionStorage.getItem('mg_bk')) {
+    sessionStorage.setItem('mg_bk', '1');
+    setTimeout(() => toast('Ricordati di fare un backup del magazzino', '', { label: 'Vai', run: () => { location.hash = '#altro'; } }), 2500);
+  }
+}
+boot();
