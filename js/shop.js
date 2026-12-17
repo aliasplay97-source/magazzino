@@ -16,20 +16,20 @@ const now = new Date();
 const XMAS = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 // zone: prodotti. cassa: pagamento. deco: solo arredo.
 const F = [
-  { id: 'borse', zone: 'borse', x: 2, y: 2, w: 3, h: 1, lift: 32 },
-  { id: 'uomo', zone: 'uomo', x: 5, y: 2, w: 4, h: 1, lift: 36 },
-  { id: 'pianta', deco: true, x: 9, y: 2, w: 1, h: 1, lift: 34 },
-  { id: 'staff', deco: true, x: 11, y: 2, w: 1, h: 10, lift: 0 },
-  { id: 'cassa', zone: 'cassa', x: 10, y: 4, w: 1, h: 2, lift: 14 },
-  { id: 'orologi', zone: 'orologi', x: 10, y: 6, w: 1, h: 4, lift: 14 },
-  { id: 'portachiavi', zone: 'portachiavi', x: 1, y: 3, w: 1, h: 1, lift: 26 },
-  { id: 'collane', zone: 'collane', x: 0, y: 4, w: 1, h: 4, lift: 8 },
-  { id: 'profumi', zone: 'profumi', x: 4, y: 6, w: 4, h: 2, lift: 12 },
-  { id: 'occhiali', zone: 'occhiali', x: 0, y: 9, w: 1, h: 1, lift: 6 },
-  { id: 'gioielli', zone: 'gioielli', x: 0, y: 10, w: 1, h: 2, lift: 10 },
-  { id: 'bracciali', zone: 'bracciali', x: 4, y: 10, w: 4, h: 2, lift: 12 },
-  { id: 'vetrina', zone: 'vetrina', x: 0, y: 14, w: 2, h: 2, lift: 40 },
-  { id: 'pianta2', deco: true, x: 11, y: 14, w: 1, h: 1, lift: 34 },
+  { id: 'staff', deco: true, x: 0, y: 2, w: 5, h: 2, lift: 0 },
+  { id: 'pianta', deco: true, x: 5, y: 2, w: 1, h: 1, lift: 34 },
+  { id: 'borse', zone: 'borse', x: 6, y: 2, w: 3, h: 1, lift: 32 },
+  { id: 'orologi', zone: 'orologi', x: 0, y: 4, w: 3, h: 1, lift: 22 },
+  { id: 'cassa', zone: 'cassa', x: 3, y: 4, w: 2, h: 1, lift: 22 },
+  { id: 'portachiavi', zone: 'portachiavi', x: 10, y: 4, w: 1, h: 1, lift: 26 },
+  { id: 'collane', zone: 'collane', x: 11, y: 5, w: 1, h: 4, lift: 8 },
+  { id: 'uomo', zone: 'uomo', x: 0, y: 6, w: 1, h: 4, lift: 8 },
+  { id: 'profumi', zone: 'profumi', x: 4, y: 7, w: 4, h: 2, lift: 12 },
+  { id: 'occhiali', zone: 'occhiali', x: 11, y: 10, w: 1, h: 1, lift: 6 },
+  { id: 'bracciali', zone: 'bracciali', x: 4, y: 11, w: 4, h: 2, lift: 12 },
+  { id: 'gioielli', zone: 'gioielli', x: 11, y: 11, w: 1, h: 2, lift: 10 },
+  { id: 'vetrina', zone: 'vetrina', x: 10, y: 14, w: 2, h: 2, lift: 40 },
+  { id: 'pianta2', deco: true, x: 0, y: 14, w: 1, h: 1, lift: 34 },
 ];
 F.forEach((o) => { o.X = o.x * T; o.Y = o.y * T; o.W = o.w * T; o.H = o.h * T; });
 const DOOR = { x0: 5, x1: 6, y: 17 };
@@ -43,7 +43,7 @@ let CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }, BYZ = {}, ITEM = new Map(),
 const LOOKS = [['#1f2a44', '#2b2622'], ['#7a2e3b', '#3a2a1e'], ['#2f5d50', '#1d1a17'], ['#b5873a', '#4a3020'], ['#5b4b8a', '#2b2622'], ['#c4c0b8', '#6b4a2e']];
 const me = { x: 6 * T, y: 17.4 * T, dir: 'up', phase: 0, path: [], target: null, look: LOOKS[Math.floor(Math.random() * LOOKS.length)], name: 'Tu' };
 try { const l = JSON.parse(localStorage.getItem('eldra_look') || 'null'); if (Array.isArray(l)) me.look = l; else localStorage.setItem('eldra_look', JSON.stringify(me.look)); } catch { /* */ }
-const clerk = { x: 11.5 * T, y: 5.3 * T, dir: 'left', phase: 0, look: ['#18171a', '#231c17'], beard: true };
+const clerk = { x: 2.4 * T, y: 3.35 * T, dir: 'down', phase: 0, look: ['#18171a', '#231c17'], beard: true };
 const others = []; // altri clienti collegati: arriveranno più avanti
 let bubble = null, inside = false, keys = new Set();
 let cart = []; try { cart = JSON.parse(localStorage.getItem('eldra_cart') || '[]'); } catch { cart = []; }
@@ -93,26 +93,26 @@ function drawStatic(c) {
   const g = c.createRadialGradient(WW / 2, 8 * T, 20, WW / 2, 8 * T, 9 * T); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g; c.fillRect(0, 2 * T, WW, 15 * T);
   // parete di fondo
-  c.fillStyle = '#f5f3ef'; c.fillRect(0, 0, 7 * T, 2 * T);
-  slats(c, 5 * T, 0, 4 * T, 2 * T);
-  c.fillStyle = '#eeece8'; c.fillRect(10 * T, 0, 2 * T, 2 * T);
-  c.strokeStyle = '#d6d3cd'; c.lineWidth = 1; for (let x = 10 * T + 21; x < WW; x += 21) { c.beginPath(); c.moveTo(x + .5, 2); c.lineTo(x + .5, 2 * T); c.stroke(); }
-  c.fillStyle = '#b9b4ab'; c.fillRect(10 * T + 16, 30, 2, 18); c.fillRect(10 * T + 37, 30, 2, 18);
+  c.fillStyle = '#f5f3ef'; c.fillRect(5 * T, 0, 7 * T, 2 * T);
+  slats(c, 2 * T, 0, 3 * T, 2 * T);
+  c.fillStyle = '#eeece8'; c.fillRect(0, 0, 2 * T, 2 * T);
+  c.strokeStyle = '#d6d3cd'; c.lineWidth = 1; for (let x = 21; x < 2 * T; x += 21) { c.beginPath(); c.moveTo(x + .5, 2); c.lineTo(x + .5, 2 * T); c.stroke(); }
+  c.fillStyle = '#b9b4ab'; c.fillRect(2 * T - 18, 30, 2, 18); c.fillRect(2 * T - 39, 30, 2, 18);
   c.fillStyle = '#2b2620'; c.fillRect(0, 0, WW, 4);
   c.fillStyle = '#cfcac2'; c.fillRect(0, 2 * T - 3, WW, 3);
   // porta "vietato entrare"
-  box(c, 10, 8, 40, 2 * T - 10, 2, '#dfe1e3', '#c2c5c9'); box(c, 21, 24, 18, 7, 1, '#fff', '#c9c9c9');
-  c.fillStyle = '#c8283a'; c.beginPath(); c.arc(24, 27.5, 2, 0, 7); c.fill();
+  box(c, WW - 50, 8, 40, 2 * T - 10, 2, '#dfe1e3', '#c2c5c9'); box(c, WW - 39, 24, 18, 7, 1, '#fff', '#c9c9c9');
+  c.fillStyle = '#c8283a'; c.beginPath(); c.arc(WW - 36, 27.5, 2, 0, 7); c.fill();
   // orologio da parete
-  const ckx = 9.5 * T, cky = 24;
+  const ckx = 9.8 * T, cky = 30;
   c.fillStyle = '#1e1c1a'; c.beginPath(); c.arc(ckx, cky, 13, 0, 7); c.fill();
   c.strokeStyle = '#c7a55a'; c.lineWidth = 1.5; c.beginPath(); c.arc(ckx, cky, 9.5, 0, 7); c.stroke();
   c.beginPath(); c.moveTo(ckx, cky); c.lineTo(ckx + 5, cky - 4); c.moveTo(ckx, cky); c.lineTo(ckx - 1, cky - 8); c.stroke();
   // insegna sul fondo
   c.fillStyle = '#2c2721'; c.font = '600 15px Cormorant, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText((CAT.shop?.name || 'ELDRA').toUpperCase().split('').join(' '), 3.5 * T, 14);
+  c.fillText((CAT.shop?.name || 'ELDRA').toUpperCase().split('').join(' '), 7.5 * T, 14);
   // cartello "non si fa credito"
-  const sx = 10.25 * T; box(c, sx, 10, 46, 22, 2, '#fff', '#222'); c.fillStyle = '#111'; c.font = '800 6.5px Inter, sans-serif';
+  const sx = 3.85 * T - 46; box(c, sx, 10, 46, 22, 2, '#fff', '#222'); c.fillStyle = '#111'; c.font = '800 6.5px Inter, sans-serif';
   c.fillText('NON SI FA', sx + 23, 17.5); c.fillText('CREDITO', sx + 23, 25.5);
   // pareti laterali
   c.fillStyle = '#c9c4bb'; c.fillRect(0, 2 * T, 3, 15 * T); c.fillRect(WW - 3, 2 * T, 3, 15 * T);
@@ -182,11 +182,14 @@ const DRAW = {
   pianta(c, o) { plant(c, o.X, o.Y + o.H - 4, o.W); },
   pianta2(c, o) { plant(c, o.X, o.Y + o.H - 4, o.W); },
   staff(c, o) {
-    // dietro il bancone: pavimento e vetrinetta dei profumi illuminata
-    c.fillStyle = 'rgba(120,100,70,.08)'; c.fillRect(o.X, o.Y, o.W, o.H);
-    const x = o.X + 3, y = o.Y - 26;
+    // vetrinetta dei profumi illuminata
+    const x = o.X + o.W - 30, y = o.Y - 26;
     box(c, x, y, 26, 54, 3, '#1d1c1c'); box(c, x + 3, y + 3, 20, 46, 2, 'rgba(255,248,225,.85)');
     for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { box(c, x + 6 + k * 9, y + 7 + r * 11, 6, 8, 1, ['#d6b86a', '#7a1f2d', '#e9e2cf', '#2a2a2a'][(r + k) % 4]); }
+    // mobili bianchi a sinistra
+    box(c, o.X + 2, o.Y - 10, 2 * T - 4, 2 * T + 4, 3, '#efede9', '#d9d6d0');
+    // albero di Natale sul bancone posteriore
+    if (XMAS) { c.fillStyle = '#2f6b3a'; c.beginPath(); c.moveTo(3.4 * T, o.Y + 6); c.lineTo(3.4 * T - 7, o.Y + 22); c.lineTo(3.4 * T + 7, o.Y + 22); c.fill(); c.fillStyle = '#e0b54a'; c.beginPath(); c.arc(3.4 * T, o.Y + 5, 2, 0, 7); c.fill(); }
   },
   cassa(c, o) { counter(c, o, true); },
   orologi(c, o) { counter(c, o, false); },
@@ -202,8 +205,8 @@ const DRAW = {
       c.beginPath(); c.ellipse(bx - 1.6, by - 2, 1.3, 3, -0.2, 0, 7); c.fill(); c.beginPath(); c.ellipse(bx + 1.6, by - 2, 1.3, 3, 0.2, 0, 7); c.fill();
     }
   },
-  collane(c, o) { wallShelf(c, o, 'left'); },
-  uomo(c, o) { backShelf(c, o); },
+  collane(c, o) { wallShelf(c, o, 'right', false); },
+  uomo(c, o) { wallShelf(c, o, 'left', true); },
   profumi(c, o) {
     table(c, o);
     const r = rng(11);
@@ -228,21 +231,21 @@ const DRAW = {
     }
   },
   occhiali(c, o) {
-    box(c, o.X + 2, o.Y + 1, 24, o.H - 2, 2, '#c9a27a', '#a98258');
+    box(c, o.X + o.W - 26, o.Y + 1, 24, o.H - 2, 2, '#c9a27a', '#a98258');
     for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) {
-      const x = o.X + 7 + k * 11, y = o.Y + 6 + r * 7;
+      const x = o.X + o.W - 21 + k * 11, y = o.Y + 6 + r * 7;
       c.fillStyle = '#1b1a19'; c.beginPath(); c.ellipse(x - 2.2, y, 2.3, 2, 0, 0, 7); c.ellipse(x + 2.2, y, 2.3, 2, 0, 0, 7); c.fill();
     }
   },
   gioielli(c, o) {
-    const x = o.X + 2, y = o.Y - 6, w = 26, h = o.H + 2;
+    const x = o.X + o.W - 28, y = o.Y - 6, w = 26, h = o.H + 2;
     box(c, x, y, w, h, 2, 'rgba(226,240,243,.85)', '#9fb3b7');
     box(c, x + 2, y + 2, w - 4, 8, 1, '#151515'); c.fillStyle = '#eee'; c.font = '700 5px Inter'; c.textAlign = 'center'; c.fillText('E D A', x + w / 2, y + 6.5);
     for (let r = 0; r < 4; r++) {
       const sy = y + 16 + r * 13; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(x + 2, sy + 6, w - 4, 1.5);
       for (let k = 0; k < 3; k++) { c.fillStyle = ['#b8232f', '#c9a85a', '#f4f1ea', '#d6d6d6'][(r + k) % 4]; c.beginPath(); c.arc(x + 7 + k * 6.5, sy + 2, 2.2, 0, 7); c.fill(); }
     }
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + w - 6, y + 12, 2, h - 16);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 4, y + 12, 2, h - 16);
   },
   vetrina(c, o) {
     const x = o.X + 3, y = o.Y - o.lift + 4, w = o.W - 8, h = o.H + o.lift - 8;
@@ -254,44 +257,31 @@ const DRAW = {
       if ((i + j) % 3 === 0) bag(c, bx + 7, by + ch * 0.35, cw - 14, ch * 0.45, BAG[(i + j * 2) % BAG.length]);
       else bust(c, bx + cw / 2, by + ch * 0.62, 0.85);
     }
-    tinsel(c, x - 1, y + 6, x - 1, y + h - 6);
+    tinsel(c, x + w + 1, y + 6, x + w + 1, y + h - 6);
     // lucine
     const t = performance.now() / 600;
-    for (let i = 0; i < 9; i++) { const a = 0.4 + 0.6 * Math.abs(Math.sin(t + i * 1.7)); c.fillStyle = `rgba(255,226,150,${a})`; c.beginPath(); c.arc(x + w + 1, y + 6 + i * (h - 12) / 8, 1.6, 0, 7); c.fill(); }
+    for (let i = 0; i < 9; i++) { const a = 0.4 + 0.6 * Math.abs(Math.sin(t + i * 1.7)); c.fillStyle = `rgba(255,226,150,${a})`; c.beginPath(); c.arc(x - 1, y + 6 + i * (h - 12) / 8, 1.6, 0, 7); c.fill(); }
   },
 };
-// bancone sul lato destro: il cliente sta a sinistra, il commesso dietro
 function counter(c, o, isCassa) {
-  const x = o.X, y = o.Y - o.lift, w = o.W, h = o.H, last = o.y + o.h === 10;
-  c.fillStyle = 'rgba(60,45,25,.13)'; c.fillRect(x - 4, o.Y + 4, 5, h - (last ? 0 : 4));
-  // fianco in listelli di legno verso il cliente
-  c.fillStyle = '#3a2a1d'; c.fillRect(x + 1, y + 4, 9, h + (last ? o.lift - 4 : 0));
-  c.fillStyle = '#a27c55'; for (let yy = y + 5; yy < y + 4 + h + (last ? o.lift - 4 : 0); yy += 5) c.fillRect(x + 1, yy, 9, 3);
-  // piano bianco
-  box(c, x + 7, y, w - 7, h + (isCassa ? 2 : 0), 2, '#f7f7f5', '#dedcd8');
-  if (last) { slats(c, x + 7, y + h, w - 7, o.lift); }
+  const x = o.X, y = o.Y - o.lift, w = o.W, h = o.H + o.lift;
+  c.fillStyle = 'rgba(60,45,25,.12)'; c.fillRect(x, o.Y + o.H - 2, w, 5);
+  slats(c, x, y + 16, w, h - 16);
+  box(c, x - 1, y, w + 2, 12, 2, '#f7f7f5', '#dedcd8');
+  c.fillStyle = '#e6e3de'; c.fillRect(x - 1, y + 11, w + 2, 5);
   if (isCassa) {
-    box(c, x + 12, y + 6, 16, 20, 3, '#f2f2f0', '#c9c9c9'); box(c, x + 15, y + 9, 10, 6, 1, '#7d8a94');
-    box(c, x + 14, y + 32, 9, 11, 2, '#2a2a2a'); c.fillStyle = '#5d6a74'; c.fillRect(x + 16, y + 34, 5, 3);
-    if (XMAS) { const tx = x + 20, ty = y + 50; c.fillStyle = '#2f6b3a'; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx - 6, ty + 12); c.lineTo(tx + 6, ty + 12); c.fill(); c.fillStyle = '#e0b54a'; c.beginPath(); c.arc(tx, ty, 2, 0, 7); c.fill(); }
+    box(c, x + w - 34, y - 12, 24, 16, 3, '#f2f2f0', '#c9c9c9'); box(c, x + w - 25, y - 9, 12, 6, 1, '#7d8a94'); box(c, x + w - 47, y - 6, 9, 11, 2, '#2a2a2a');
+    box(c, x + 6, y + 18, w - 12, 12, 2, 'rgba(255,240,200,.9)');
   } else {
-    // vetrinette illuminate con gli orologi
     for (let i = 0; i < 2; i++) {
-      const vy = y + 6 + i * (h - 8) / 2, vh = (h - 8) / 2 - 6;
-      box(c, x + 11, vy, w - 15, vh, 2, 'rgba(255,238,190,.95)', '#d9cba6');
-      for (let k = 0; k < 4; k++) { c.fillStyle = ['#c9a85a', '#3a5ea8', '#b8232f', '#cfd3d6'][(k + i) % 4]; c.beginPath(); c.arc(x + 11 + (w - 15) / 2, vy + 6 + k * (vh - 12) / 3, 2.6, 0, 7); c.fill(); c.strokeStyle = '#8b8b8b'; c.lineWidth = .8; c.stroke(); }
+      const vx = x + 6 + i * (w - 12) / 2, vw = (w - 12) / 2 - 4;
+      box(c, vx, y + 17, vw, 14, 2, 'rgba(255,238,190,.95)', '#d9cba6');
+      for (let k = 0; k < 4; k++) { c.fillStyle = ['#c9a85a', '#3a5ea8', '#b8232f', '#cfd3d6'][(k + i) % 4]; c.beginPath(); c.arc(vx + 6 + k * (vw - 10) / 3, y + 24, 2.6, 0, 7); c.fill(); c.strokeStyle = '#8b8b8b'; c.lineWidth = .8; c.stroke(); }
     }
-  }
-}
-function backShelf(c, o) {
-  const x = o.X + 3, w = o.W - 6, top = o.Y - o.lift;
-  c.fillStyle = 'rgba(60,45,25,.10)'; c.fillRect(o.X + 2, o.Y + o.H - 8, o.W - 4, 6);
-  const rows = [[top + 4, 'bags'], [top + 30, 'busts']];
-  for (const [sy, kind] of rows) {
-    if (kind === 'bags') for (let i = 0; i < 4; i++) bag(c, x + 8 + i * (w - 16) / 4 + 4, sy + 6, 18, 13, BAG[(i + 2) % BAG.length]);
-    else for (let i = 0; i < 5; i++) bust(c, x + 12 + i * (w - 24) / 4, sy + 10, 0.9, i % 2 ? '#2a2826' : '#f6f2ea', '#d8b24a');
-    box(c, x, sy + 19, w, 5, 1, '#fbfbfa', '#dedbd6');
-    c.fillStyle = 'rgba(255,240,190,.95)'; c.fillRect(x + 2, sy + 24, w - 4, 1.5);
+    // espositore orecchini sul piano
+    c.strokeStyle = '#c9a85a'; c.lineWidth = 1.3; c.strokeRect(x + 12, y - 14, 18, 14);
+    for (let k = 0; k < 4; k++) { c.fillStyle = '#d9d9d9'; c.beginPath(); c.arc(x + 15 + k * 4, y - 8, 1.2, 0, 7); c.fill(); }
+    box(c, x + w - 34, y - 4, 22, 5, 1, '#1b1b1b');
   }
 }
 function table(c, o) {
@@ -300,7 +290,7 @@ function table(c, o) {
   c.fillStyle = '#b8bcc0'; [[x + 3, y + 3], [x + w - 6, y + 3], [x + 3, y + h - 6], [x + w - 6, y + h - 6]].forEach(([a, b]) => { c.beginPath(); c.arc(a + 1.5, b + 1.5, 2.4, 0, 7); c.fill(); });
   glassTop(c, x, y - o.lift / 2, w, h);
 }
-function wallShelf(c, o, side) {
+function wallShelf(c, o, side, men) {
   const left = side === 'left';
   const x = left ? o.X + 2 : o.X + 4, w = 26, y = o.Y + 2, h = o.H - 4;
   // specchio sulla parete
@@ -311,8 +301,8 @@ function wallShelf(c, o, side) {
   const n = Math.floor(h / 22);
   for (let i = 0; i < n; i++) {
     const cy = y + 16 + i * 22;
-    if (side === 'right' && i === 0) { box(c, x + 6, cy - 10, 14, 16, 4, '#1c1b1b'); continue; }
-    bust(c, x + w / 2, cy, 0.95, i % 2 && side === 'right' ? '#2a2826' : '#f6f2ea', side === 'right' ? '#d8b24a' : (i % 2 ? '#c9a85a' : '#c0c4c8'));
+    if (men && i === 0) { box(c, x + 6, cy - 10, 14, 16, 4, '#1c1b1b'); continue; }
+    bust(c, x + w / 2, cy, 0.95, i % 2 && men ? '#2a2826' : '#f6f2ea', men ? '#d8b24a' : (i % 2 ? '#c9a85a' : '#c0c4c8'));
   }
   tinsel(c, left ? x + w : x, y + 4, left ? x + w : x, y + h - 4);
 }
@@ -389,8 +379,7 @@ function labels(c) {
     let x = o.X + o.W / 2, y = o.Y - o.lift - 9;
     if (o.x === 0) x = Math.max(x, tw / 2 + 4); if (o.x + o.w === COLS) x = Math.min(x, WW - tw / 2 - 4);
     if (o.h > o.w) y = o.Y + 6;
-    if (y < 2 * T - 4 && o.y <= 2) y = o.Y + o.H + 9; // sul fondo: etichetta sotto
-    if (o.id === 'cassa' || o.id === 'orologi') { x = o.X - tw / 2 - 4; y = o.Y + o.H / 2 - o.lift / 2; } // bancone: etichetta a sinistra
+    if ((y < 2 * T - 4 && o.y <= 2) || o.id === 'cassa' || o.id === 'orologi') y = o.Y + o.H + 9; // sul fondo e sul bancone: etichetta sotto
     box(c, x - tw / 2, y - 8, tw, 16, 8, isCassa ? '#1c1915' : 'rgba(255,253,249,.96)', isCassa ? null : 'rgba(185,154,91,.55)');
     c.fillStyle = isCassa ? '#fff' : '#2c2721'; c.fillText(txt, x, y + 0.5);
   }
@@ -488,7 +477,7 @@ function goTo(o, then) {
   for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
     const edge = (x === o.x - 1 || x === o.x + o.w) !== (y === o.y - 1 || y === o.y + o.h);
     if (!edge || !free(x, y)) continue;
-    const d = dist[y][x] + (y < o.y ? 0.3 : 0) + (o.zone === 'cassa' || o.zone === 'orologi' ? (x < o.x ? 0 : 2) : 0); if (d < bd) { bd = d; best = [x, y]; }
+    const d = dist[y][x] + (y < o.y ? 0.3 : 0); if (d < bd) { bd = d; best = [x, y]; }
   }
   if (!best) return;
   me.target = { o, then };
@@ -532,7 +521,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function nearCassa() {
-  const d = Math.hypot(me.x - 9.5 * T, me.y - 5 * T);
+  const d = Math.hypot(me.x - 4 * T, me.y - 5.5 * T);
   if (d < 1.6 * T && (!bubble || performance.now() > bubble.until + 20000)) bubble = { p: clerk, text: cart.length ? 'Ciao! Ti preparo il conto?' : `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 };
 }
 

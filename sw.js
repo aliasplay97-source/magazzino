@@ -1,6 +1,6 @@
 /* Funzionamento offline: l'app resta disponibile anche senza connessione.
  * Prima prova la rete (così arrivano subito gli aggiornamenti); se la rete manca o è lenta usa la copia salvata. */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const CACHE = 'magazzino-v' + VERSION;
 const V = '?v=' + VERSION;
 const CORE = [
