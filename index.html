@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=1.6.0">
+<link rel="stylesheet" href="css/app.css?v=1.7.0">
 </head>
 <body>
 <div id="app">
@@ -153,6 +153,9 @@
     <div class="card stack">
       <h3>Negozio online</h3>
       <p class="muted small">I clienti aprono il link del negozio e camminano tra gli scaffali con un personaggio. Vedono solo i prodotti che segni <b>In vendita nel negozio online</b>, una volta sola e senza quantità.</p>
+      <label class="toggle shopsw"><input type="checkbox" id="pubOpenSw"><span><b id="pubOpenLbl">Negozio aperto</b><small id="pubOpenSub" class="tiny muted"></small></span></label>
+      <div class="linkbox"><span class="mono" id="pubLink"></span></div>
+      <div class="three"><button class="btn" id="pubCopy" type="button">Copia link</button><button class="btn" id="pubShare" type="button">Condividi</button><button class="btn" id="pubQr" type="button">QR code</button></div>
       <p class="small" id="pubCount"></p>
       <p class="tiny muted" id="pubState"></p>
       <div class="two"><button class="btn primary" id="pubSetup" type="button">Collega il negozio</button><button class="btn" id="pubOpen" type="button">Apri il negozio</button></div>
@@ -261,18 +264,18 @@
 <div id="sheets"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/core.js?v=1.6.0"></script>
-<script src="js/store.js?v=1.6.0"></script>
-<script src="js/zones.js?v=1.6.0"></script>
-<script src="js/scanner.js?v=1.6.0"></script>
-<script src="js/codes.js?v=1.6.0"></script>
-<script src="js/app.js?v=1.6.0"></script>
-<script src="js/products.js?v=1.6.0"></script>
-<script src="js/views.js?v=1.6.0"></script>
-<script src="js/io.js?v=1.6.0"></script>
-<script src="js/lock.js?v=1.6.0"></script>
-<script src="js/auth.js?v=1.6.0"></script>
-<script src="js/publish.js?v=1.6.0"></script>
-<script src="js/main.js?v=1.6.0"></script>
+<script src="js/core.js?v=1.7.0"></script>
+<script src="js/store.js?v=1.7.0"></script>
+<script src="js/zones.js?v=1.7.0"></script>
+<script src="js/scanner.js?v=1.7.0"></script>
+<script src="js/codes.js?v=1.7.0"></script>
+<script src="js/app.js?v=1.7.0"></script>
+<script src="js/products.js?v=1.7.0"></script>
+<script src="js/views.js?v=1.7.0"></script>
+<script src="js/io.js?v=1.7.0"></script>
+<script src="js/lock.js?v=1.7.0"></script>
+<script src="js/auth.js?v=1.7.0"></script>
+<script src="js/publish.js?v=1.7.0"></script>
+<script src="js/main.js?v=1.7.0"></script>
 </body>
 </html>

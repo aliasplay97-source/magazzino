@@ -50,6 +50,16 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .handle{position:absolute;left:8px;top:40%;width:5px;height:70px;background:#3a3733;border-radius:3px}
 .enter{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);height:54px;padding:0 26px;border-radius:99px;border:0;background:var(--dark);color:#fff;font-weight:700;font-size:16.5px;letter-spacing:.01em;white-space:nowrap;box-shadow:0 10px 26px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.25)}
 .enter:active{transform:translateX(-50%) scale(.97)}
+.enter:disabled{background:#6d6862;color:#ece6dc;box-shadow:none}
+.welcome.isclosed .pane .glow{filter:brightness(.55) saturate(.6)}
+.welcome.isclosed .neon{opacity:.25;text-shadow:none}
+.closed{position:absolute;left:50%;top:18%;transform:translateX(-50%) rotate(-3deg);transform-origin:50% -40px;z-index:2;display:flex;flex-direction:column;align-items:center;animation:swing 3.2s ease-in-out infinite alternate}
+.closed i{width:58px;height:34px;border:2px solid #b99a5b;border-bottom:0;border-radius:50% 50% 0 0/100% 100% 0 0;margin-bottom:-2px}
+.closed .cb{background:#fbf6ec;border:2px solid #b99a5b;border-radius:10px;padding:9px 20px 8px;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.closed b{display:block;font-family:Cormorant,Georgia,serif;font-weight:700;font-size:34px;letter-spacing:.16em;text-transform:uppercase;color:#7a2e3b;line-height:1}
+.closed span{display:block;font-size:12px;font-weight:600;color:#5b5348;margin-top:3px;letter-spacing:.02em}
+@keyframes swing{from{transform:translateX(-50%) rotate(-3deg)}to{transform:translateX(-50%) rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.closed{animation:none}}
 .step{height:12px;background:#2a2824;margin:0 -16px}
 .wsub{margin:0;color:#f4ecdd;font-size:14.5px;text-align:center;opacity:.9}
 .owner{color:#e7dcc8;font-size:13px;opacity:.75;text-decoration:none;border-bottom:1px solid rgba(231,220,200,.35);padding-bottom:1px}

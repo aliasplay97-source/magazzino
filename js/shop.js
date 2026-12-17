@@ -39,7 +39,7 @@ const free = (tx, ty) => tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS && !grid[t
 
 /* ---------- stato ---------- */
 const DEF_SHOP = { name: 'ELDRA', city: 'Milano', tagline: 'Bigiotteria · Incisioni · Accessori', by: 'by Luke4316', wa: '' };
-let CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }, BYZ = {}, ITEM = new Map(), catLoaded = false;
+let CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }, BYZ = {}, ITEM = new Map(), catLoaded = false, CLOSED = false;
 const LOOKS = [['#1f2a44', '#2b2622'], ['#7a2e3b', '#3a2a1e'], ['#2f5d50', '#1d1a17'], ['#b5873a', '#4a3020'], ['#5b4b8a', '#2b2622'], ['#c4c0b8', '#6b4a2e']];
 const me = { x: 6 * T, y: 17.4 * T, dir: 'up', phase: 0, path: [], target: null, look: LOOKS[Math.floor(Math.random() * LOOKS.length)], name: 'Tu' };
 try { const l = JSON.parse(localStorage.getItem('eldra_look') || 'null'); if (Array.isArray(l)) me.look = l; else localStorage.setItem('eldra_look', JSON.stringify(me.look)); } catch { /* */ }
@@ -790,7 +790,7 @@ let cartsT = 0;
 function cartsChanged() { renderOwnerBtn(); dirty = true; if (cartsOpen && panelOpen) { clearTimeout(cartsT); cartsT = setTimeout(() => { if (cartsOpen && panelOpen) { const y = $('#pbody').scrollTop; openCarts(); $('#pbody').scrollTop = y; } }, 300); } }
 
 let toastT = 0;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 1800); }
+function toast(t, ms = 1800) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, ms); }
 
 /* ---------- catalogo ---------- */
 function applySign() {
@@ -833,27 +833,45 @@ async function localCatalog() {
         v: await Promise.all(vars.map(async (v) => ({ id: v.id, o: v.opts || [], p: Math.round((+v.price || 0) * 100) / 100, img: await url(v.img) }))) });
     }
     const sh = cfg.shop || {};
-    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, ''), ...(cfg.ok?.pub ? { ok: cfg.ok.pub } : {}) }, items },
+    return { open: sh.open !== false, cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, ''), ...(cfg.ok?.pub ? { ok: cfg.ok.pub } : {}) }, items },
       connected: !!cfg.gh?.token, key: cfg.ok?.priv || null, total: [...prods.values()].filter((p) => p.pub).length };
   } catch { return null; } finally { db.close(); }
 }
 let OWNER = null;
+async function fetchCatalog() {
+  const r = await fetch('catalogo.json?t=' + Math.floor(Date.now() / 20000), { cache: 'no-store' });
+  if (!r.ok) throw new Error();
+  const d = await r.json();
+  if (!Array.isArray(d.items)) throw new Error();
+  return d;
+}
 async function loadCatalog() {
+  let open = true;
   try {
-    const r = await fetch('catalogo.json?t=' + Math.floor(Date.now() / 30000), { cache: 'no-store' });
-    if (!r.ok) throw new Error();
-    const d = await r.json();
-    if (!Array.isArray(d.items)) throw new Error();
+    const d = await fetchCatalog();
+    open = d.open !== false; // i cataloghi vecchi non hanno il campo: aperto
     CAT = { ...d, shop: { ...DEF_SHOP, ...(d.shop || {}) } };
   } catch { CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }; }
   OWNER = await localCatalog();
-  if (OWNER) CAT = OWNER.cat;
+  if (OWNER) { CAT = OWNER.cat; open = OWNER.open; }
   catLoaded = true;
+  const was = CLOSED; CLOSED = !open;
   BYZ = {}; ITEM = new Map();
   for (const it of CAT.items) { if (!it?.v?.length) continue; const z = ZONE_BY_ID[it.z] ? it.z : zoneOf({ cat: it.c, title: it.t }); it.z = z; (BYZ[z] ||= []).push(it); ITEM.set(it.id, it); }
-  // il cestino tiene solo ciò che è ancora disponibile
-  cart = cart.filter((r) => ITEM.get(r.pid)?.v.some((v) => v.id === r.vid));
-  saveCart(); applySign(); renderWindow(); renderOwnerNote(); ownerWatch(); floorCache = null; dirty = true;
+  // il cestino tiene solo ciò che è ancora disponibile (a negozio chiuso resta com'è, per quando riapre)
+  if (!CLOSED) cart = cart.filter((r) => ITEM.get(r.pid)?.v.some((v) => v.id === r.vid));
+  saveCart(); applySign(); renderWindow(); renderClosed(); renderOwnerNote(); ownerWatch(); floorCache = null; dirty = true;
+  // chiuso mentre i clienti sono dentro: li accompagna alla porta
+  if (CLOSED && inside && !OWNER) { exitShop(); toast(was ? 'Il negozio online è chiuso. Torna a trovarci!' : 'Il negozio ha appena chiuso. Grazie della visita!', 4500); }
+}
+// porta chiusa: il proprietario può entrare lo stesso
+function renderClosed() {
+  const w = $('#welcome'), b = $('#enterBtn');
+  w.classList.toggle('isclosed', CLOSED);
+  $('#closedSign').hidden = !CLOSED;
+  b.disabled = CLOSED && !OWNER;
+  b.textContent = !CLOSED ? 'Entra nel negozio' : OWNER ? 'Entra (solo tu)' : 'Negozio chiuso';
+  if (CLOSED) $('#wsub').textContent = OWNER ? 'Chiuso ai clienti: lo riapri dal gestionale, in Altro' : 'Il negozio online ora è chiuso. Torna a trovarci al prossimo evento!';
 }
 // vetrina della schermata d'ingresso: i prodotti dietro il vetro
 function renderWindow() {
@@ -868,6 +886,10 @@ function renderWindow() {
 function renderOwnerNote() {
   const el = $('#ownerNote'); if (!el) return;
   let closed = false; try { closed = sessionStorage.getItem('eldra_note') === '1'; } catch { /* */ }
+  if (OWNER && CLOSED && !panelOpen) {
+    el.innerHTML = `<span><b>Negozio chiuso ai clienti</b>: lo vedi solo tu. <a href="index.html#altro">Riaprilo</a></span>`;
+    el.hidden = !inside; return;
+  }
   if (!OWNER || OWNER.connected || closed || panelOpen) { el.hidden = true; return; }
   el.innerHTML = `<span>${OWNER.total ? `Solo tu vedi ${OWNER.total === 1 ? 'questo prodotto' : 'questi ' + OWNER.total + ' prodotti'}: i clienti no, finché non colleghi il negozio.` : 'Metti i prodotti in vendita dal gestionale e collega il negozio.'} <a href="index.html#collega">Collega ora</a></span><button type="button" aria-label="Chiudi">${X_SVG}</button>`;
   el.querySelector('button').onclick = () => { try { sessionStorage.setItem('eldra_note', '1'); } catch { /* */ } el.hidden = true; };
@@ -876,6 +898,7 @@ function renderOwnerNote() {
 
 /* ---------- ingresso e uscita ---------- */
 function enterShop() {
+  if (CLOSED && !OWNER) return;
   $('#welcome').classList.add('out');
   setTimeout(() => { $('#welcome').hidden = true; }, 500);
   $('#bar').hidden = false; inside = true;
@@ -885,10 +908,10 @@ function enterShop() {
   h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000);
   setTimeout(() => { bubble = { p: clerk, text: `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 }; }, 900);
   try { sessionStorage.setItem('eldra_in', '1'); } catch { /* */ }
-  liveJoin();
+  liveJoin(); renderOwnerNote();
 }
 function exitShop() {
-  closePanel(); inside = false; $('#bar').hidden = true; $('#hint').hidden = true; liveLeave();
+  closePanel(); inside = false; $('#bar').hidden = true; $('#hint').hidden = true; liveLeave(); renderOwnerNote();
   $('#welcome').hidden = false; requestAnimationFrame(() => $('#welcome').classList.remove('out'));
   try { sessionStorage.removeItem('eldra_in'); } catch { /* */ }
 }
@@ -911,5 +934,14 @@ if (document.fonts?.ready) document.fonts.ready.then(() => { floorCache = null; 
 requestAnimationFrame(frame);
 try { if (sessionStorage.getItem('eldra_in')) enterShop(); } catch { /* */ }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-// ogni tanto ricarica i prodotti (se il proprietario aggiorna il negozio)
-setInterval(() => { if (!document.hidden && $('#panel').hidden) loadCatalog(); }, 120000);
+// ricontrolla il negozio: ogni 30 s mentre sei dentro o davanti alla porta chiusa, se no ogni 2 minuti
+let lastLoad = Date.now();
+setInterval(async () => {
+  if (document.hidden) return;
+  const every = inside || CLOSED ? 30000 : 120000;
+  if (Date.now() - lastLoad < every - 1000) return;
+  lastLoad = Date.now();
+  if ($('#panel').hidden) { loadCatalog(); return; }
+  // con un pannello aperto ricarica solo se il negozio ha chiuso
+  try { const d = await fetchCatalog(); if (d.open === false && !OWNER) loadCatalog(); } catch { /* */ }
+}, 5000);

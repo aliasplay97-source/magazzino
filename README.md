@@ -60,6 +60,18 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 **Collegare il negozio (una volta sola, dal telefono del proprietario):** Altro → Negozio online → **Collega il negozio**. Serve un *token* GitHub: le istruzioni passo passo sono lì. Da quel momento, ogni volta che salvi, il negozio online si aggiorna da solo (entro un minuto).
 
+### Aprire e chiudere il negozio
+
+Il link da mandare ai clienti è **https://aliasplay97-source.github.io/magazzino/negozio.html**. In Altro → Negozio online ci sono **Copia link**, **Condividi** e **QR code** (da mostrare sul telefono o stampare per l'evento).
+
+Con l'interruttore **Negozio aperto / chiuso** decidi tu quando i clienti possono entrare:
+
+- **Chiuso**: chi apre il link trova la porta chiusa con il cartello *Chiuso · Torna a trovarci*. Il catalogo pubblicato non contiene prodotti, quindi non si vede niente. Chi è già dentro viene riaccompagnato alla porta entro un minuto circa; il suo cestino resta per quando riapri.
+- **Aperto**: la porta si apre da sola, entro un minuto circa, anche per chi stava aspettando davanti.
+- Tu, con l'accesso fatto, puoi entrare anche quando è chiuso, per preparare il negozio prima dell'evento.
+
+Serve che il negozio sia collegato (token GitHub): il cambio arriva ai clienti con la pubblicazione.
+
 Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
 
 ### Ordini e pagamento (Shopify)

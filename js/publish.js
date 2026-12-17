@@ -30,7 +30,9 @@ function buildCatalog() {
       v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img) })),
     });
   }
-  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''), ...(S.cfg.ok?.pub ? { ok: S.cfg.ok.pub } : {}) }, items };
+  // negozio chiuso: il catalogo pubblicato non contiene prodotti
+  if (S.cfg.shop?.open === false) items.length = 0;
+  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', open: S.cfg.shop?.open !== false, shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''), ...(S.cfg.ok?.pub ? { ok: S.cfg.ok.pub } : {}) }, items };
 }
 async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8(s)))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -88,7 +90,7 @@ async function publishNow({ force = false } = {}) {
       cat.at = new Date().toISOString();
       entries.push({ path: 'catalogo.json', mode: '100644', type: 'blob', content: JSON.stringify(cat) });
       const nt = await ghApi(`/repos/${repo}/git/trees`, { method: 'POST', body: { base_tree: base.tree.sha, tree: entries } });
-      const nc = await ghApi(`/repos/${repo}/git/commits`, { method: 'POST', body: { message: `Negozio online: ${cat.items.length} prodotti`, tree: nt.sha, parents: [ref.object.sha] } });
+      const nc = await ghApi(`/repos/${repo}/git/commits`, { method: 'POST', body: { message: cat.open ? `Negozio online: ${cat.items.length} prodotti` : 'Negozio online: chiuso', tree: nt.sha, parents: [ref.object.sha] } });
       try { await ghApi(`/repos/${repo}/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: nc.sha } }); break; }
       catch (e) { if (e.status === 422 && attempt < 2) continue; throw e; } // qualcuno ha scritto nel frattempo: riprova
     }
@@ -123,6 +125,12 @@ function renderPubState() {
     : Pub.busy ? 'Pubblicazione in corso…'
       : Pub.err ? `<span style="color:var(--sale)">${esc(Pub.err)}</span>`
         : `${S.cfg.pubAt ? `Aggiornato ${new Date(S.cfg.pubAt).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Mai pubblicato'} · ${esc(repo)}`;
+  const open = S.cfg.shop?.open !== false;
+  $('#pubOpenSw').checked = open; $('#pubOpenSw').disabled = Pub.busy;
+  $('#pubOpenLbl').textContent = open ? 'Negozio aperto' : 'Negozio chiuso';
+  $('#pubOpenSub').textContent = open ? 'I clienti con il link possono entrare' : 'Chi apre il link trova la porta chiusa';
+  $('#pubLink').textContent = shopUrl().replace(/^https?:\/\//, '');
+  if (!open) { const k = [...S.products.values()].filter((p) => p.pub && p.variants.some((v) => v.qty > 0)).length; $('#pubCount').innerHTML = `Chiuso ai clienti · <b>${k}</b> ${k === 1 ? 'prodotto pronto' : 'prodotti pronti'} per quando riapri`; return; }
   $('#pubCount').innerHTML = `<b>${vis}</b> ${vis === 1 ? 'prodotto visibile' : 'prodotti visibili'} ai clienti${n > vis ? ` · ${n - vis} in vendita ma ${n - vis === 1 ? 'esaurito' : 'esauriti'}` : ''}`;
   $('#pubNow').hidden = !Pub.ready(); $('#pubSetup').textContent = Pub.ready() ? 'Impostazioni' : 'Collega il negozio';
 }
@@ -384,3 +392,39 @@ async function ensureOwnerKey() {
     await saveCfg({ ok: { pub: { x: pub.x, y: pub.y }, priv } });
   } catch { /* */ }
 }
+
+/* ---------- apertura del negozio e link da condividere ---------- */
+const shopUrl = () => new URL('negozio.html', location.href).href;
+$('#pubOpenSw').addEventListener('change', async (e) => {
+  const open = e.target.checked;
+  await saveCfg({ shop: { ...(S.cfg.shop || {}), open } });
+  renderPubState();
+  if (!Pub.ready()) { toast('Collega prima il negozio online: così il cambio arriva ai clienti', 'bad', { label: 'Collega', run: shopSetupSheet }); return; }
+  try {
+    const r = await publishNow({ force: true });
+    if (r !== 'busy') { feedback('add'); toast(open ? 'Negozio <b>aperto</b>: i clienti possono entrare entro un minuto' : 'Negozio <b>chiuso</b>: entro un minuto la porta è chiusa per tutti', 'ok'); }
+  } catch (err) { toast(esc(err.message), 'bad'); }
+});
+$('#pubCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(shopUrl()); toast('Link copiato', 'ok'); } catch { toast(esc(shopUrl())); } });
+$('#pubShare').addEventListener('click', async () => {
+  const s = SHOP_SIGN();
+  if (navigator.share) { try { await navigator.share({ title: `${s.name} ${s.city}`.trim(), text: `Entra nel negozio di ${s.name}`, url: shopUrl() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(shopUrl()); toast('Link copiato', 'ok'); } catch { toast(esc(shopUrl())); }
+});
+$('#pubQr').addEventListener('click', async () => {
+  const s = SHOP_SIGN();
+  const sh = sheet(`<div class="shead"><h2>QR del negozio</h2>${xBtn}</div><div class="stack" style="align-items:center;text-align:center">
+    <div class="qrbox"><div class="qrn">${esc(s.name)}</div><canvas id="qrC"></canvas><div class="qrt">Inquadra ed entra nel negozio</div></div>
+    <p class="tiny muted mono">${esc(shopUrl().replace(/^https?:\/\//, ''))}</p>
+    <div class="two" style="width:100%"><button class="btn primary" id="qrSave" type="button">Salva immagine</button><button class="btn" id="qrShare" type="button">Condividi</button></div>
+    <p class="tiny muted">Mostralo sul telefono o stampalo per l'evento. Funziona solo quando il negozio è aperto.</p></div>`);
+  const c = sh.el.querySelector('#qrC');
+  try { await drawCode(c, shopUrl(), 'qr', 8); } catch { toast('QR non disponibile senza connessione la prima volta', 'bad'); return; }
+  c.style.width = 'min(70vw,280px)'; c.style.height = 'auto';
+  const png = () => new Promise((r) => c.toBlob(r, 'image/png'));
+  sh.el.querySelector('#qrSave').onclick = async () => deliverFile(`qr-negozio-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`, await png(), 'image/png');
+  sh.el.querySelector('#qrShare').onclick = async () => {
+    const f = new File([await png()], 'qr-negozio.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: s.name }); } catch { /* */ } } else deliverFile('qr-negozio.png', await png(), 'image/png');
+  };
+});

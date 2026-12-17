@@ -349,3 +349,13 @@ details.help li{margin-bottom:6px}
 .authbox .btn.primary{background:#1f1b15;border-color:#1f1b15;color:#fff}
 .authbox .btn.ghost{color:#5d5446}
 .authbox .err{color:#c8283a;font-size:13.5px;font-weight:600;min-height:18px;text-align:center}
+
+.shopsw{padding:10px 12px;border:1px solid var(--line);border-radius:14px;min-height:56px}
+.shopsw span{display:flex;flex-direction:column;gap:1px}
+.shopsw b{font-size:15.5px}
+.linkbox{background:var(--bg2,#f4f4f6);border-radius:10px;padding:9px 12px;font-size:12.5px;overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three .btn{padding:0 6px;font-size:14px}
+.qrbox{background:#fff;color:#111;border-radius:18px;padding:18px 18px 14px;box-shadow:0 6px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;align-items:center;gap:8px}
+.qrn{font-family:Cormorant,Georgia,serif;font-weight:600;font-size:30px;letter-spacing:.14em}
+.qrt{font-size:13px;font-weight:600}
