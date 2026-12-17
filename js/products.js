@@ -83,7 +83,7 @@ function productSheet(id) {
           <button class="iconbtn" data-q="1" data-vq="${esc(v.id)}" type="button" aria-label="Aggiungi uno" style="color:var(--load)">+</button></div>`).join('')}
       </div>
       <p class="tiny muted" style="margin-top:-4px">− vende un pezzo, + ne carica uno. Tocca una riga per codici, etichetta e storico.</p>
-      <div class="card row pubrow"><div class="grow"><b>Negozio online</b><div class="tiny muted">${p.pub ? `In vendita · ${esc(ZONE_BY_ID[zoneOf(p)].name)}${tot > 0 ? '' : ' · <span style="color:var(--sale)">non visibile: esaurito</span>'}` : 'Non in vendita online'}</div></div>
+      <div class="card row pubrow"><div class="grow"><b>Negozio online</b><div class="tiny muted">${p.pub ? `In vendita · ${esc(ZONE_BY_ID[zoneOf(p)].name)}${tot > 0 ? '' : ' · <span style="color:var(--sale)">non visibile: esaurito</span>'}${Pub.ready() ? '' : ' · <span style="color:var(--warn)">lo vedi solo tu: collega il negozio</span>'}` : 'Non in vendita online'}</div></div>
         <label class="toggle" aria-label="In vendita online"><input type="checkbox" id="psPub" ${p.pub ? 'checked' : ''}></label></div>
       <div class="two"><button class="btn" id="psEdit" type="button">${ICON.edit}Modifica</button><button class="btn" id="psLabels" type="button">${ICON.tag}Etichette</button></div>
       <div class="two"><button class="btn" id="psDup" type="button">${ICON.copy}Duplica</button><button class="btn danger" id="psDel" type="button">${ICON.trash}Elimina</button></div>
@@ -103,7 +103,9 @@ function productSheet(id) {
   bindUndo(el, () => productSheet(id));
   el.querySelector('#psPub').onchange = (e) => {
     setProduct({ ...p, pub: e.target.checked, upd: Date.now() }, `${e.target.checked ? 'Messo in vendita online' : 'Tolto dal negozio online'}: ${p.title}`);
-    toast(e.target.checked ? 'In vendita nel negozio online' : 'Tolto dal negozio online', 'ok'); productSheet(id); render();
+    if (e.target.checked && !Pub.ready()) toast('Messo in vendita. Per farlo vedere ai clienti collega il negozio online', '', { label: 'Collega', run: shopSetupSheet });
+    else toast(e.target.checked ? 'In vendita nel negozio online' : 'Tolto dal negozio online', 'ok');
+    productSheet(id); render();
   };
   el.querySelector('#psEdit').onclick = () => editProduct(id);
   el.querySelector('#psLabels').onclick = () => labelsDialog(p.variants.map((v) => ({ p, v })));
@@ -392,6 +394,7 @@ function editProduct(id, preset = {}) {
     for (const v of D.variants) if (v.isNew && v.init > 0) { try { stockOp(pid, v.id, 'load', v.init, { note: 'Giacenza iniziale' }); } catch { /* */ } }
     sh.close(); feedback('add');
     toast(id ? 'Modifiche pronte da salvare' : `Prodotto creato · ${variants.length} ${variants.length === 1 ? 'articolo' : 'articoli'}`, 'ok');
+    if (np.pub && !Pub.ready()) setTimeout(() => toast('Per far vedere i prodotti ai clienti collega il negozio online', '', { label: 'Collega', run: shopSetupSheet }), 1500);
     render();
     productSheet(pid);
   }

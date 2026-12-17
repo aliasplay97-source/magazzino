@@ -16,18 +16,18 @@ const now = new Date();
 const XMAS = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 // zone: prodotti. cassa: pagamento. deco: solo arredo.
 const F = [
-  { id: 'borse', zone: 'borse', x: 3, y: 2, w: 3, h: 1, lift: 32 },
-  { id: 'pianta', deco: true, x: 6, y: 2, w: 1, h: 1, lift: 34 },
-  { id: 'staff', deco: true, x: 7, y: 2, w: 5, h: 2, lift: 0 },
-  { id: 'cassa', zone: 'cassa', x: 7, y: 4, w: 2, h: 1, lift: 22 },
-  { id: 'orologi', zone: 'orologi', x: 9, y: 4, w: 3, h: 1, lift: 22 },
-  { id: 'portachiavi', zone: 'portachiavi', x: 1, y: 4, w: 1, h: 1, lift: 26 },
-  { id: 'collane', zone: 'collane', x: 0, y: 5, w: 1, h: 4, lift: 8 },
-  { id: 'uomo', zone: 'uomo', x: 11, y: 6, w: 1, h: 4, lift: 8 },
-  { id: 'profumi', zone: 'profumi', x: 4, y: 7, w: 4, h: 2, lift: 12 },
-  { id: 'occhiali', zone: 'occhiali', x: 0, y: 10, w: 1, h: 1, lift: 6 },
-  { id: 'bracciali', zone: 'bracciali', x: 4, y: 11, w: 4, h: 2, lift: 12 },
-  { id: 'gioielli', zone: 'gioielli', x: 0, y: 11, w: 1, h: 2, lift: 10 },
+  { id: 'borse', zone: 'borse', x: 2, y: 2, w: 3, h: 1, lift: 32 },
+  { id: 'uomo', zone: 'uomo', x: 5, y: 2, w: 4, h: 1, lift: 36 },
+  { id: 'pianta', deco: true, x: 9, y: 2, w: 1, h: 1, lift: 34 },
+  { id: 'staff', deco: true, x: 11, y: 2, w: 1, h: 10, lift: 0 },
+  { id: 'cassa', zone: 'cassa', x: 10, y: 4, w: 1, h: 2, lift: 14 },
+  { id: 'orologi', zone: 'orologi', x: 10, y: 6, w: 1, h: 4, lift: 14 },
+  { id: 'portachiavi', zone: 'portachiavi', x: 1, y: 3, w: 1, h: 1, lift: 26 },
+  { id: 'collane', zone: 'collane', x: 0, y: 4, w: 1, h: 4, lift: 8 },
+  { id: 'profumi', zone: 'profumi', x: 4, y: 6, w: 4, h: 2, lift: 12 },
+  { id: 'occhiali', zone: 'occhiali', x: 0, y: 9, w: 1, h: 1, lift: 6 },
+  { id: 'gioielli', zone: 'gioielli', x: 0, y: 10, w: 1, h: 2, lift: 10 },
+  { id: 'bracciali', zone: 'bracciali', x: 4, y: 10, w: 4, h: 2, lift: 12 },
   { id: 'vetrina', zone: 'vetrina', x: 0, y: 14, w: 2, h: 2, lift: 40 },
   { id: 'pianta2', deco: true, x: 11, y: 14, w: 1, h: 1, lift: 34 },
 ];
@@ -43,7 +43,7 @@ let CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }, BYZ = {}, ITEM = new Map(),
 const LOOKS = [['#1f2a44', '#2b2622'], ['#7a2e3b', '#3a2a1e'], ['#2f5d50', '#1d1a17'], ['#b5873a', '#4a3020'], ['#5b4b8a', '#2b2622'], ['#c4c0b8', '#6b4a2e']];
 const me = { x: 6 * T, y: 17.4 * T, dir: 'up', phase: 0, path: [], target: null, look: LOOKS[Math.floor(Math.random() * LOOKS.length)], name: 'Tu' };
 try { const l = JSON.parse(localStorage.getItem('eldra_look') || 'null'); if (Array.isArray(l)) me.look = l; else localStorage.setItem('eldra_look', JSON.stringify(me.look)); } catch { /* */ }
-const clerk = { x: 9.6 * T, y: 3.35 * T, dir: 'down', phase: 0, look: ['#18171a', '#231c17'], beard: true };
+const clerk = { x: 11.5 * T, y: 5.3 * T, dir: 'left', phase: 0, look: ['#18171a', '#231c17'], beard: true };
 const others = []; // altri clienti collegati: arriveranno più avanti
 let bubble = null, inside = false, keys = new Set();
 let cart = []; try { cart = JSON.parse(localStorage.getItem('eldra_cart') || '[]'); } catch { cart = []; }
@@ -94,7 +94,7 @@ function drawStatic(c) {
   c.fillStyle = g; c.fillRect(0, 2 * T, WW, 15 * T);
   // parete di fondo
   c.fillStyle = '#f5f3ef'; c.fillRect(0, 0, 7 * T, 2 * T);
-  slats(c, 7 * T, 0, 3 * T, 2 * T);
+  slats(c, 5 * T, 0, 4 * T, 2 * T);
   c.fillStyle = '#eeece8'; c.fillRect(10 * T, 0, 2 * T, 2 * T);
   c.strokeStyle = '#d6d3cd'; c.lineWidth = 1; for (let x = 10 * T + 21; x < WW; x += 21) { c.beginPath(); c.moveTo(x + .5, 2); c.lineTo(x + .5, 2 * T); c.stroke(); }
   c.fillStyle = '#b9b4ab'; c.fillRect(10 * T + 16, 30, 2, 18); c.fillRect(10 * T + 37, 30, 2, 18);
@@ -104,16 +104,16 @@ function drawStatic(c) {
   box(c, 10, 8, 40, 2 * T - 10, 2, '#dfe1e3', '#c2c5c9'); box(c, 21, 24, 18, 7, 1, '#fff', '#c9c9c9');
   c.fillStyle = '#c8283a'; c.beginPath(); c.arc(24, 27.5, 2, 0, 7); c.fill();
   // orologio da parete
-  const ckx = 2.2 * T, cky = 30;
+  const ckx = 9.5 * T, cky = 24;
   c.fillStyle = '#1e1c1a'; c.beginPath(); c.arc(ckx, cky, 13, 0, 7); c.fill();
   c.strokeStyle = '#c7a55a'; c.lineWidth = 1.5; c.beginPath(); c.arc(ckx, cky, 9.5, 0, 7); c.stroke();
   c.beginPath(); c.moveTo(ckx, cky); c.lineTo(ckx + 5, cky - 4); c.moveTo(ckx, cky); c.lineTo(ckx - 1, cky - 8); c.stroke();
   // insegna sul fondo
   c.fillStyle = '#2c2721'; c.font = '600 15px Cormorant, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText((CAT.shop?.name || 'ELDRA').toUpperCase().split('').join(' '), 4.5 * T, 14);
+  c.fillText((CAT.shop?.name || 'ELDRA').toUpperCase().split('').join(' '), 3.5 * T, 14);
   // cartello "non si fa credito"
-  box(c, 8.15 * T, 10, 46, 22, 2, '#fff', '#222'); c.fillStyle = '#111'; c.font = '800 6.5px Inter, sans-serif';
-  c.fillText('NON SI FA', 8.15 * T + 23, 17.5); c.fillText('CREDITO', 8.15 * T + 23, 25.5);
+  const sx = 10.25 * T; box(c, sx, 10, 46, 22, 2, '#fff', '#222'); c.fillStyle = '#111'; c.font = '800 6.5px Inter, sans-serif';
+  c.fillText('NON SI FA', sx + 23, 17.5); c.fillText('CREDITO', sx + 23, 25.5);
   // pareti laterali
   c.fillStyle = '#c9c4bb'; c.fillRect(0, 2 * T, 3, 15 * T); c.fillRect(WW - 3, 2 * T, 3, 15 * T);
   // facciata: vetrina e porta
@@ -182,14 +182,11 @@ const DRAW = {
   pianta(c, o) { plant(c, o.X, o.Y + o.H - 4, o.W); },
   pianta2(c, o) { plant(c, o.X, o.Y + o.H - 4, o.W); },
   staff(c, o) {
-    // vetrinetta dei profumi illuminata
-    const x = o.X + 4, y = o.Y - 26;
+    // dietro il bancone: pavimento e vetrinetta dei profumi illuminata
+    c.fillStyle = 'rgba(120,100,70,.08)'; c.fillRect(o.X, o.Y, o.W, o.H);
+    const x = o.X + 3, y = o.Y - 26;
     box(c, x, y, 26, 54, 3, '#1d1c1c'); box(c, x + 3, y + 3, 20, 46, 2, 'rgba(255,248,225,.85)');
     for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { box(c, x + 6 + k * 9, y + 7 + r * 11, 6, 8, 1, ['#d6b86a', '#7a1f2d', '#e9e2cf', '#2a2a2a'][(r + k) % 4]); }
-    // mobili bianchi a destra
-    box(c, 10 * T + 2, o.Y - 10, 2 * T - 4, 2 * T + 4, 3, '#efede9', '#d9d6d0');
-    // albero di Natale sul bancone posteriore
-    if (XMAS) { c.fillStyle = '#2f6b3a'; c.beginPath(); c.moveTo(8.6 * T, o.Y + 6); c.lineTo(8.6 * T - 7, o.Y + 22); c.lineTo(8.6 * T + 7, o.Y + 22); c.fill(); c.fillStyle = '#e0b54a'; c.beginPath(); c.arc(8.6 * T, o.Y + 5, 2, 0, 7); c.fill(); }
   },
   cassa(c, o) { counter(c, o, true); },
   orologi(c, o) { counter(c, o, false); },
@@ -206,7 +203,7 @@ const DRAW = {
     }
   },
   collane(c, o) { wallShelf(c, o, 'left'); },
-  uomo(c, o) { wallShelf(c, o, 'right'); },
+  uomo(c, o) { backShelf(c, o); },
   profumi(c, o) {
     table(c, o);
     const r = rng(11);
@@ -263,25 +260,38 @@ const DRAW = {
     for (let i = 0; i < 9; i++) { const a = 0.4 + 0.6 * Math.abs(Math.sin(t + i * 1.7)); c.fillStyle = `rgba(255,226,150,${a})`; c.beginPath(); c.arc(x + w + 1, y + 6 + i * (h - 12) / 8, 1.6, 0, 7); c.fill(); }
   },
 };
+// bancone sul lato destro: il cliente sta a sinistra, il commesso dietro
 function counter(c, o, isCassa) {
-  const x = o.X, y = o.Y - o.lift, w = o.W, h = o.H + o.lift;
-  c.fillStyle = 'rgba(60,45,25,.12)'; c.fillRect(x, o.Y + o.H - 2, w, 5);
-  slats(c, x, y + 16, w, h - 16);
-  box(c, x - 1, y, w + 2, 12, 2, '#f7f7f5', '#dedcd8');
-  c.fillStyle = '#e6e3de'; c.fillRect(x - 1, y + 11, w + 2, 5);
+  const x = o.X, y = o.Y - o.lift, w = o.W, h = o.H, last = o.y + o.h === 10;
+  c.fillStyle = 'rgba(60,45,25,.13)'; c.fillRect(x - 4, o.Y + 4, 5, h - (last ? 0 : 4));
+  // fianco in listelli di legno verso il cliente
+  c.fillStyle = '#3a2a1d'; c.fillRect(x + 1, y + 4, 9, h + (last ? o.lift - 4 : 0));
+  c.fillStyle = '#a27c55'; for (let yy = y + 5; yy < y + 4 + h + (last ? o.lift - 4 : 0); yy += 5) c.fillRect(x + 1, yy, 9, 3);
+  // piano bianco
+  box(c, x + 7, y, w - 7, h + (isCassa ? 2 : 0), 2, '#f7f7f5', '#dedcd8');
+  if (last) { slats(c, x + 7, y + h, w - 7, o.lift); }
   if (isCassa) {
-    box(c, x + 10, y - 12, 24, 16, 3, '#f2f2f0', '#c9c9c9'); box(c, x + 13, y - 9, 12, 6, 1, '#7d8a94'); box(c, x + 38, y - 6, 9, 11, 2, '#2a2a2a');
-    box(c, x + 6, y + 18, w - 12, 12, 2, 'rgba(255,240,200,.9)');
+    box(c, x + 12, y + 6, 16, 20, 3, '#f2f2f0', '#c9c9c9'); box(c, x + 15, y + 9, 10, 6, 1, '#7d8a94');
+    box(c, x + 14, y + 32, 9, 11, 2, '#2a2a2a'); c.fillStyle = '#5d6a74'; c.fillRect(x + 16, y + 34, 5, 3);
+    if (XMAS) { const tx = x + 20, ty = y + 50; c.fillStyle = '#2f6b3a'; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx - 6, ty + 12); c.lineTo(tx + 6, ty + 12); c.fill(); c.fillStyle = '#e0b54a'; c.beginPath(); c.arc(tx, ty, 2, 0, 7); c.fill(); }
   } else {
+    // vetrinette illuminate con gli orologi
     for (let i = 0; i < 2; i++) {
-      const vx = x + 6 + i * (w - 12) / 2, vw = (w - 12) / 2 - 4;
-      box(c, vx, y + 17, vw, 14, 2, 'rgba(255,238,190,.95)', '#d9cba6');
-      for (let k = 0; k < 4; k++) { c.fillStyle = ['#c9a85a', '#3a5ea8', '#b8232f', '#cfd3d6'][(k + i) % 4]; c.beginPath(); c.arc(vx + 6 + k * (vw - 10) / 3, y + 24, 2.6, 0, 7); c.fill(); c.strokeStyle = '#8b8b8b'; c.lineWidth = .8; c.stroke(); }
+      const vy = y + 6 + i * (h - 8) / 2, vh = (h - 8) / 2 - 6;
+      box(c, x + 11, vy, w - 15, vh, 2, 'rgba(255,238,190,.95)', '#d9cba6');
+      for (let k = 0; k < 4; k++) { c.fillStyle = ['#c9a85a', '#3a5ea8', '#b8232f', '#cfd3d6'][(k + i) % 4]; c.beginPath(); c.arc(x + 11 + (w - 15) / 2, vy + 6 + k * (vh - 12) / 3, 2.6, 0, 7); c.fill(); c.strokeStyle = '#8b8b8b'; c.lineWidth = .8; c.stroke(); }
     }
-    // espositore orecchini sul piano
-    c.strokeStyle = '#c9a85a'; c.lineWidth = 1.3; c.strokeRect(x + w - 30, y - 14, 18, 14);
-    for (let k = 0; k < 4; k++) { c.fillStyle = '#d9d9d9'; c.beginPath(); c.arc(x + w - 27 + k * 4, y - 8, 1.2, 0, 7); c.fill(); }
-    box(c, x + 12, y - 4, 22, 5, 1, '#1b1b1b');
+  }
+}
+function backShelf(c, o) {
+  const x = o.X + 3, w = o.W - 6, top = o.Y - o.lift;
+  c.fillStyle = 'rgba(60,45,25,.10)'; c.fillRect(o.X + 2, o.Y + o.H - 8, o.W - 4, 6);
+  const rows = [[top + 4, 'bags'], [top + 30, 'busts']];
+  for (const [sy, kind] of rows) {
+    if (kind === 'bags') for (let i = 0; i < 4; i++) bag(c, x + 8 + i * (w - 16) / 4 + 4, sy + 6, 18, 13, BAG[(i + 2) % BAG.length]);
+    else for (let i = 0; i < 5; i++) bust(c, x + 12 + i * (w - 24) / 4, sy + 10, 0.9, i % 2 ? '#2a2826' : '#f6f2ea', '#d8b24a');
+    box(c, x, sy + 19, w, 5, 1, '#fbfbfa', '#dedbd6');
+    c.fillStyle = 'rgba(255,240,190,.95)'; c.fillRect(x + 2, sy + 24, w - 4, 1.5);
   }
 }
 function table(c, o) {
@@ -379,7 +389,8 @@ function labels(c) {
     let x = o.X + o.W / 2, y = o.Y - o.lift - 9;
     if (o.x === 0) x = Math.max(x, tw / 2 + 4); if (o.x + o.w === COLS) x = Math.min(x, WW - tw / 2 - 4);
     if (o.h > o.w) y = o.Y + 6;
-    if ((y < 2 * T - 4 && o.y <= 2) || o.id === 'cassa' || o.id === 'orologi') y = o.Y + o.H + 9; // sul fondo e sul bancone: etichetta sotto
+    if (y < 2 * T - 4 && o.y <= 2) y = o.Y + o.H + 9; // sul fondo: etichetta sotto
+    if (o.id === 'cassa' || o.id === 'orologi') { x = o.X - tw / 2 - 4; y = o.Y + o.H / 2 - o.lift / 2; } // bancone: etichetta a sinistra
     box(c, x - tw / 2, y - 8, tw, 16, 8, isCassa ? '#1c1915' : 'rgba(255,253,249,.96)', isCassa ? null : 'rgba(185,154,91,.55)');
     c.fillStyle = isCassa ? '#fff' : '#2c2721'; c.fillText(txt, x, y + 0.5);
   }
@@ -477,7 +488,7 @@ function goTo(o, then) {
   for (let y = o.y - 1; y <= o.y + o.h; y++) for (let x = o.x - 1; x <= o.x + o.w; x++) {
     const edge = (x === o.x - 1 || x === o.x + o.w) !== (y === o.y - 1 || y === o.y + o.h);
     if (!edge || !free(x, y)) continue;
-    const d = dist[y][x] + (y < o.y ? 0.3 : 0); if (d < bd) { bd = d; best = [x, y]; }
+    const d = dist[y][x] + (y < o.y ? 0.3 : 0) + (o.zone === 'cassa' || o.zone === 'orologi' ? (x < o.x ? 0 : 2) : 0); if (d < bd) { bd = d; best = [x, y]; }
   }
   if (!best) return;
   me.target = { o, then };
@@ -521,7 +532,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function nearCassa() {
-  const d = Math.hypot(me.x - 8 * T, me.y - 5.5 * T);
+  const d = Math.hypot(me.x - 9.5 * T, me.y - 5 * T);
   if (d < 1.6 * T && (!bubble || performance.now() > bubble.until + 20000)) bubble = { p: clerk, text: cart.length ? 'Ciao! Ti preparo il conto?' : `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 };
 }
 
@@ -560,12 +571,12 @@ let panelOpen = false;
 function openPanel(html) {
   $('#pbody').innerHTML = html; $('#pbody').scrollTop = 0;
   if (!panelOpen) { panelOpen = true; history.pushState({ p: 1 }, ''); }
-  $('#panel').hidden = false; $('#scrim').hidden = false;
+  $('#panel').hidden = false; $('#scrim').hidden = false; $('#ownerNote').hidden = true;
   $('#pbody').querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => closePanel(); });
 }
 function closePanel(fromPop) {
   if (!panelOpen) return;
-  panelOpen = false; $('#panel').hidden = true; $('#scrim').hidden = true;
+  panelOpen = false; $('#panel').hidden = true; $('#scrim').hidden = true; renderOwnerNote();
   if (!fromPop) history.back();
 }
 addEventListener('popstate', () => { if (panelOpen) closePanel(true); });
@@ -661,6 +672,46 @@ function applySign() {
   document.querySelectorAll('[data-sign]').forEach((el) => { const v = s[el.dataset.sign]; el.textContent = v || ''; el.hidden = !v; });
   document.title = `${s.name} ${s.city} · Negozio`.trim();
 }
+// sul telefono del proprietario (con l'accesso fatto) i prodotti arrivano direttamente dal suo magazzino
+function idbReq(q) { return new Promise((ok) => { q.onsuccess = () => ok(q.result); q.onerror = () => ok(undefined); }); }
+function openLocalDb() {
+  return new Promise((res) => {
+    if (!('indexedDB' in window)) { res(null); return; }
+    let r; try { r = indexedDB.open('magazzino'); } catch { res(null); return; }
+    r.onupgradeneeded = () => { r.transaction.abort(); }; // non esiste: non crearlo
+    r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
+  });
+}
+const localUrls = new Map();
+async function localCatalog() {
+  let sid = ''; try { sid = localStorage.getItem('mg_sid') || ''; } catch { /* */ }
+  if (!sid) return null;
+  const db = await openLocalDb(); if (!db) return null;
+  try {
+    const st = (n) => db.transaction(n).objectStore(n);
+    const cfg = await idbReq(st('meta').get('cfg'));
+    if (!cfg?.auth?.sid || cfg.auth.sid !== sid) return null;
+    const prods = new Map(((await idbReq(st('products').getAll())) || []).map((p) => [p.id, p]));
+    const draft = await idbReq(st('meta').get('draft')); // modifiche non ancora salvate
+    if (draft) { (draft.prod || []).forEach((p) => prods.set(p.id, p)); (draft.del || []).forEach((id) => prods.delete(id)); }
+    const url = async (k) => {
+      if (!k) return ''; if (/^https:\/\//.test(k)) return k;
+      if (!localUrls.has(k)) { const b = await idbReq(st('images').get(k)); localUrls.set(k, b instanceof Blob ? URL.createObjectURL(b) : ''); }
+      return localUrls.get(k);
+    };
+    const items = [];
+    for (const p of [...prods.values()].sort((a, b) => String(a.title).localeCompare(String(b.title), 'it'))) {
+      if (!p.pub) continue;
+      const vars = (p.variants || []).filter((v) => v.qty > 0); if (!vars.length) continue;
+      items.push({ id: p.id, t: p.title, c: p.cat, z: zoneOf(p), img: await url(p.img), o: (p.options || []).slice(0, vars[0].opts?.length || 0),
+        v: await Promise.all(vars.map(async (v) => ({ id: v.id, o: v.opts || [], p: Math.round((+v.price || 0) * 100) / 100, img: await url(v.img) }))) });
+    }
+    const sh = cfg.shop || {};
+    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, '') }, items },
+      connected: !!cfg.gh?.token, total: [...prods.values()].filter((p) => p.pub).length };
+  } catch { return null; } finally { db.close(); }
+}
+let OWNER = null;
 async function loadCatalog() {
   try {
     const r = await fetch('catalogo.json?t=' + Math.floor(Date.now() / 30000), { cache: 'no-store' });
@@ -669,12 +720,32 @@ async function loadCatalog() {
     if (!Array.isArray(d.items)) throw new Error();
     CAT = { ...d, shop: { ...DEF_SHOP, ...(d.shop || {}) } };
   } catch { CAT = { items: [], shop: DEF_SHOP, cur: 'EUR' }; }
+  OWNER = await localCatalog();
+  if (OWNER) CAT = OWNER.cat;
   catLoaded = true;
   BYZ = {}; ITEM = new Map();
   for (const it of CAT.items) { if (!it?.v?.length) continue; const z = ZONE_BY_ID[it.z] ? it.z : zoneOf({ cat: it.c, title: it.t }); it.z = z; (BYZ[z] ||= []).push(it); ITEM.set(it.id, it); }
   // il cestino tiene solo ciò che è ancora disponibile
-  const before = cart.length; cart = cart.filter((r) => ITEM.get(r.pid)?.v.some((v) => v.id === r.vid)); if (cart.length !== before) saveCart();
-  saveCart(); applySign(); floorCache = null; dirty = true;
+  cart = cart.filter((r) => ITEM.get(r.pid)?.v.some((v) => v.id === r.vid));
+  saveCart(); applySign(); renderWindow(); renderOwnerNote(); floorCache = null; dirty = true;
+}
+// vetrina della schermata d'ingresso: i prodotti dietro il vetro
+function renderWindow() {
+  const box2 = $('#wshow'); if (!box2) return;
+  const list = [...(BYZ.vetrina || []), ...CAT.items.filter((it) => it.z !== 'vetrina')].slice(0, 6);
+  box2.innerHTML = list.map((it) => { const pic = it.img || it.v.find((v) => v.img)?.img; return `<button class="wi" data-wi="${esc(it.id)}" type="button">${pic ? `<img src="${esc(pic)}" alt="">` : `<span>${IMG_SVG}</span>`}<b>${esc(priceOf(it))}</b></button>`; }).join('');
+  box2.hidden = !list.length; $('#tinsel').hidden = !!list.length;
+  box2.querySelectorAll('[data-wi]').forEach((b) => { b.onclick = () => { enterShop(); setTimeout(() => openItem(b.dataset.wi), 350); }; });
+  const n = CAT.items.length;
+  $('#wsub').textContent = n ? `${n === 1 ? '1 prodotto' : n + ' prodotti'} in vetrina · entra e scopri gli scaffali` : 'Cammina tra gli scaffali e scegli i tuoi preferiti';
+}
+function renderOwnerNote() {
+  const el = $('#ownerNote'); if (!el) return;
+  let closed = false; try { closed = sessionStorage.getItem('eldra_note') === '1'; } catch { /* */ }
+  if (!OWNER || OWNER.connected || closed || panelOpen) { el.hidden = true; return; }
+  el.innerHTML = `<span>${OWNER.total ? `Solo tu vedi ${OWNER.total === 1 ? 'questo prodotto' : 'questi ' + OWNER.total + ' prodotti'}: i clienti no, finché non colleghi il negozio.` : 'Metti i prodotti in vendita dal gestionale e collega il negozio.'} <a href="index.html#collega">Collega ora</a></span><button type="button" aria-label="Chiudi">${X_SVG}</button>`;
+  el.querySelector('button').onclick = () => { try { sessionStorage.setItem('eldra_note', '1'); } catch { /* */ } el.hidden = true; };
+  el.hidden = false;
 }
 
 /* ---------- ingresso e uscita ---------- */
@@ -698,7 +769,7 @@ $('#enterBtn').addEventListener('click', enterShop);
 $('#exitBtn').addEventListener('click', exitShop);
 $('#listBtn').addEventListener('click', openList);
 $('#cartBtn').addEventListener('click', openCart);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); dirty = true; } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); dirty = true; if (OWNER) loadCatalog(); } });
 
 resize();
 saveCart();

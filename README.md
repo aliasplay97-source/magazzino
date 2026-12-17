@@ -60,6 +60,8 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 **Collegare il negozio (una volta sola, dal telefono del proprietario):** Altro → Negozio online → **Collega il negozio**. Serve un *token* GitHub: le istruzioni passo passo sono lì. Da quel momento, ogni volta che salvi, il negozio online si aggiorna da solo (entro un minuto).
 
+Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
+
 ## Accesso proprietario
 
 Il gestionale (cassa, scansione, magazzino, report) è protetto da nome utente e password. Dal negozio: **Accesso proprietario** in basso.

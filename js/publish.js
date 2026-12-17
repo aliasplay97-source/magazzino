@@ -139,7 +139,8 @@ function shopSetupSheet() {
     <div class="section-title">Collegamento</div>
     <label class="field"><span>Repository GitHub</span><input id="ssRepo" class="mono" value="${esc(g0.repo || Pub.defaultRepo())}" placeholder="utente/repository" autocapitalize="off" spellcheck="false"></label>
     ${pwField('ssTok', g0.token ? 'Token (già salvato: lascia vuoto per tenerlo)' : 'Token GitHub', 'off')}
-    <details class="vcard"><summary>${ICON.chev}<b class="grow">Come creo il token</b></summary><div class="vbody"><ol class="small" style="padding-left:18px;margin:0;line-height:1.65">
+    <a class="btn" id="ssGh" target="_blank" rel="noopener">Apri GitHub e crea il token</a>
+    <details class="vcard"><summary>${ICON.chev}<b class="grow">Come creo il token, passo passo</b></summary><div class="vbody"><ol class="small" style="padding-left:18px;margin:0;line-height:1.65">
       <li>Apri <b>github.com</b> ed entra nel tuo account.</li>
       <li>Foto profilo → <b>Settings</b> → in fondo <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
       <li>Nome: <i>negozio</i>. Scadenza: <i>1 anno</i>.</li>
@@ -151,6 +152,8 @@ function shopSetupSheet() {
     ${g0.token ? '<button class="btn danger" id="ssOff" type="button">Scollega</button>' : ''}</div>`);
   const g = (id) => sh.el.querySelector('#' + id);
   bindShow(sh.el);
+  const ghUrl = () => { const owner = (g('ssRepo').value.trim() || Pub.defaultRepo()).split('/')[0]; return 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Negozio online', description: 'Aggiorna il negozio online dal gestionale', ...(owner ? { target_name: owner } : {}), expires_in: '366', contents: 'write' }); };
+  g('ssGh').href = ghUrl(); g('ssRepo').addEventListener('input', () => { g('ssGh').href = ghUrl(); });
   g('ssOk').onclick = async () => {
     const repo = g('ssRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
     const token = g('ssTok').value.trim() || g0.token || '';

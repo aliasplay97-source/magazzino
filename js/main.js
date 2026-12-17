@@ -89,6 +89,7 @@ async function boot() {
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* */ }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   schedulePublish(4000); // se il negozio online è rimasto indietro
+  if (location.hash === '#collega') { location.hash = '#altro'; setTimeout(shopSetupSheet, 350); }
   // promemoria backup
   if (S.products.size && (!S.cfg.lastBackup || Date.now() - S.cfg.lastBackup > 14 * 864e5) && !sessionStorage.getItem('mg_bk')) {
     sessionStorage.setItem('mg_bk', '1');

@@ -10,7 +10,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/shop.css?v=1.2.0">
+<link rel="stylesheet" href="css/shop.css?v=1.2.1">
 </head>
 <body>
 <canvas id="cv" aria-label="Il negozio: tocca il pavimento per camminare, tocca uno scaffale per vedere i prodotti"></canvas>
@@ -23,6 +23,7 @@
 </header>
 
 <div class="hint" id="hint" hidden></div>
+<div class="ownernote" id="ownerNote" hidden></div>
 
 <section class="welcome" id="welcome">
   <div class="facade">
@@ -31,7 +32,7 @@
       <div class="right"><div class="sc" data-sign="city">Milano</div><div class="sl"></div><div class="sb" data-sign="by">by Luke4316</div></div>
     </div>
     <div class="doorframe">
-      <div class="pane wide"><div class="glow"></div><div class="tinsel"></div></div>
+      <div class="pane wide"><div class="glow"></div><div class="tinsel" id="tinsel"></div><div class="wshow" id="wshow" hidden></div></div>
       <div class="pane"><div class="glow"></div><span class="neon">SALE</span><i class="handle"></i></div>
       <button class="enter" id="enterBtn" type="button">Entra nel negozio</button>
     </div>
@@ -45,7 +46,7 @@
 <section class="panel" id="panel" hidden role="dialog" aria-modal="true"><div class="grab"></div><div id="pbody"></div></section>
 <div class="toast" id="toast" hidden></div>
 
-<script src="js/zones.js?v=1.2.0"></script>
-<script src="js/shop.js?v=1.2.0"></script>
+<script src="js/zones.js?v=1.2.1"></script>
+<script src="js/shop.js?v=1.2.1"></script>
 </body>
 </html>
