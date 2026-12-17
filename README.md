@@ -62,20 +62,24 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
 
-### Pagamento alla cassa (Shopify)
+### Ordini e pagamento (Shopify)
 
-Alla cassa si paga **solo quando colleghi Shopify**: il cliente tocca **Paga**, il negozio crea il carrello su Shopify e lo porta al checkout di Shopify (carta, Apple Pay, Google Pay). Ordine e incasso arrivano nel tuo Shopify. Quando il cliente torna nel negozio dopo aver pagato, il cestino si svuota da solo.
+Pensato per gli **eventi**: il cliente sceglie nel negozio 2D e alla cassa tocca **Manda l'ordine su WhatsApp**. Il messaggio arriva al numero del negozio con il codice dell'ordine (es. `ELD-7K3QF`), i prodotti, il totale e un link.
 
-Finché Shopify non è collegato, alla cassa non si può pagare: il cliente può solo **prenotare su WhatsApp** e pagare in negozio. In fondo al messaggio c'è un link che apre la prenotazione nel gestionale: **Registra la vendita** scala le quantità (una volta sola).
+1. **Tu tocchi il link** (o copi il messaggio e lo incolli in *Altro → Negozio online → Apri un ordine ricevuto su WhatsApp*): si apre l'ordine nel gestionale, con le quantità che hai.
+2. **Accetta e vendi**: la vendita si registra e le quantità scendono (una volta sola per ordine).
+3. L'app crea il **link di pagamento Shopify** per quel carrello: tocca **Manda al cliente su WhatsApp** e scegli la chat del cliente. Il cliente paga con carta, Apple Pay o Google Pay; ordine e incasso arrivano nel tuo Shopify con la nota *Ordine ELD-…*.
+
+Il link di pagamento funziona **solo con Shopify collegato**. Prima di allora puoi comunque accettare gli ordini; il link lo crei dopo, riaprendo l'ordine.
 
 **Collegare Shopify** (Altro → Shopify → **Collega i pagamenti Shopify**):
 
 1. In Shopify installa il canale di vendita **Headless** (gratis, di Shopify) e crea uno storefront.
 2. Copia il **token di accesso pubblico** della Storefront API e il dominio `…myshopify.com`.
 3. Rendi disponibili i prodotti nel canale Headless.
-4. Incolla dominio e token nell'app: i prodotti si abbinano da soli (per SKU, poi per handle/nome e varianti). L'app ti dice quali prodotti in vendita non ha trovato in Shopify: quelli non si possono pagare online.
+4. Incolla dominio e token nell'app: i prodotti si abbinano da soli (per SKU, poi per handle/nome e varianti). L'app ti dice quali prodotti in vendita non ha trovato in Shopify.
 
-Il token pubblico può solo leggere i prodotti e creare carrelli: Shopify lo pensa apposta per stare nei siti.
+Il token resta solo sul telefono del proprietario.
 
 ### Clienti collegati
 

@@ -27,11 +27,10 @@ function buildCatalog() {
     if (!vars.length) continue; // esaurito: non si vede
     items.push({
       id: p.id, t: p.title, c: p.cat, z: zoneOf(p), img: pubImg(p.img), o: p.options.slice(0, vars[0].opts.length),
-      v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img), ...(Sf.ready() && Sf.cfg().map?.[v.id] ? { s: Sf.cfg().map[v.id] } : {}) })),
+      v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img) })),
     });
   }
-  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''),
-    ...(Sf.ready() ? { sf: { d: Sf.cfg().d, k: Sf.cfg().k } } : {}), ...(S.cfg.ok?.pub ? { ok: S.cfg.ok.pub } : {}) }, items };
+  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''), ...(S.cfg.ok?.pub ? { ok: S.cfg.ok.pub } : {}) }, items };
 }
 async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8(s)))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -59,7 +58,6 @@ async function publishNow({ force = false } = {}) {
   if (Pub.busy) { Pub.again = true; return 'busy'; }
   Pub.busy = true; Pub.err = ''; renderPubState();
   try {
-    await sfAutoMap();
     const cat = buildCatalog();
     const hash = await sha256hex(JSON.stringify(cat));
     if (!force && hash === S.cfg.pubHash) return 'same';
@@ -137,7 +135,7 @@ function shopSetupSheet() {
     <label class="field"><span>Sottotitolo</span><input id="ssTag" value="${esc(sign.tagline)}"></label>
     <label class="field"><span>Firma</span><input id="ssBy" value="${esc(sign.by)}" placeholder="Facoltativa"></label>
     <label class="field"><span>WhatsApp per gli ordini</span><input id="ssWa" value="${esc(sign.wa)}" inputmode="tel" placeholder="Es. +39 333 1234567"></label>
-    <p class="tiny muted">Finché i pagamenti con Shopify non sono collegati, alla cassa il cliente può prenotare su WhatsApp a questo numero e pagare in negozio.</p>
+    <p class="tiny muted">Alla cassa del negozio online il cliente ti manda l'ordine su WhatsApp a questo numero. Tu lo accetti e gli rimandi il link di pagamento Shopify.</p>
     <div class="section-title">Collegamento</div>
     <label class="field"><span>Repository GitHub</span><input id="ssRepo" class="mono" value="${esc(g0.repo || Pub.defaultRepo())}" placeholder="utente/repository" autocapitalize="off" spellcheck="false"></label>
     ${pwField('ssTok', g0.token ? 'Token (già salvato: lascia vuoto per tenerlo)' : 'Token GitHub', 'off')}
@@ -192,7 +190,7 @@ $('#pubOpen').addEventListener('click', () => { window.open('negozio.html', '_bl
 /* ---------- ordini dal negozio online ----------
    Il cliente manda l'ordine su WhatsApp con un link (#ordine=…): aperto qui, scala le quantità dal magazzino.
    Si registra solo con la conferma del proprietario, e una volta sola per ordine. */
-const PAY_LABEL = { pp: 'PayPal', bb: 'Bonifico', rt: 'Al ritiro' };
+const PAY_LABEL = { sf: 'Link Shopify', pp: 'PayPal', bb: 'Bonifico', rt: 'Al ritiro' };
 function readOrder(code) {
   try {
     const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
@@ -212,30 +210,80 @@ function openOrder(code) {
   const ok = lines.filter((l) => l.p && l.v), miss = lines.length - ok.length;
   const short = ok.filter((l) => l.v.qty < l.q);
   const tot = ok.reduce((s, l) => s + l.v.price * l.q, 0), told = lines.reduce((s, l) => s + l.pr * l.q, 0);
-  const ship = Number.isFinite(+d.s) && +d.s > 0 ? +d.s : 0;
-  const pay = PAY_LABEL[d.m] || 'Altro';
+  const pay = PAY_LABEL[d.m] || 'Link Shopify';
   const sh = sheet(`<div class="shead"><h2>Ordine ${esc(d.c)}</h2>${xBtn}</div><div class="stack">
-    <p class="muted small">Dal negozio online · pagamento: <b>${esc(pay)}</b> · ${d.d === 's' ? 'spedizione' : 'ritiro in negozio'}</p>
+    <p class="muted small">Carrello di un cliente del negozio online, arrivato su WhatsApp.</p>
     <div class="list">${lines.map((l) => `<div class="mv"><div class="grow"><div class="t">${l.p && l.v ? esc(fullName(l.p, l.v)) : '<i>Prodotto non più in magazzino</i>'}</div>
       <div class="tiny muted">${l.q} × ${money(l.v ? l.v.price : l.pr)}${l.v ? ` · ne hai ${num(l.v.qty)}` : ''}</div></div>${l.v ? stockPill(l.v) : ''}</div>`).join('')}</div>
-    <div class="row"><span class="grow">Totale${ship ? ` (+ ${money(ship)} spedizione)` : ''}</span><b class="num">${money(tot + ship)}</b></div>
-    ${Math.abs(told - tot) > 0.009 ? `<p class="small" style="color:var(--bad)">Il cliente ha visto ${money(told + ship)}: i prezzi sono cambiati nel frattempo. Controlla l'importo ricevuto.</p>` : ''}
-    ${miss ? `<p class="small" style="color:var(--bad)">${miss === 1 ? 'Un prodotto non c\'è più' : miss + ' prodotti non ci sono più'} nel magazzino: ${miss === 1 ? 'non verrà scalato' : 'non verranno scalati'}.</p>` : ''}
+    <div class="row"><span class="grow">Totale</span><b class="num">${money(tot)}</b></div>
+    ${Math.abs(told - tot) > 0.009 ? `<p class="small" style="color:var(--bad)">Il cliente ha visto ${money(told)}: i prezzi sono cambiati nel frattempo.</p>` : ''}
+    ${miss ? `<p class="small" style="color:var(--bad)">${miss === 1 ? 'Un prodotto non c\'è più' : miss + ' prodotti non ci sono più'} nel magazzino: ${miss === 1 ? 'non verrà venduto' : 'non verranno venduti'}.</p>` : ''}
     ${short.length && !S.cfg.neg ? `<p class="small" style="color:var(--bad)">Quantità insufficiente per: ${short.map((l) => esc(fullName(l.p, l.v))).join(', ')}.</p>` : ''}
-    ${done ? `<p class="small">✓ Già registrato il ${esc(new Date(done.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}.</p>`
-      : `<p class="tiny muted">${d.m === 'rt' ? 'Registra la vendita quando il cliente ritira e paga.' : `Registra la vendita quando hai ricevuto il pagamento (${esc(pay)}).`}</p>
-    <button class="btn primary xl" id="oOk" type="button" ${!ok.length || (short.length && !S.cfg.neg) ? 'disabled' : ''}>Registra la vendita</button>`}</div>`);
+    ${done ? `<p class="small">✓ Accettato e venduto il ${esc(new Date(done.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}.</p>
+      <button class="btn primary xl" id="oPay" type="button">Link di pagamento per il cliente</button>`
+      : `<p class="tiny muted">Accettando, la vendita si registra e le quantità scendono. Poi l'app crea il link di pagamento Shopify da mandare al cliente.</p>
+    <button class="btn primary xl" id="oOk" type="button" ${!ok.length || (short.length && !S.cfg.neg) ? 'disabled' : ''}>Accetta e vendi</button>`}</div>`);
   const b = sh.el.querySelector('#oOk');
   b && (b.onclick = () => {
     try {
-      for (const l of ok) { const r = stockOp(l.pid, l.vid, 'sale', l.q, { pay: pay + ' online', sale, note: `Negozio online · ${d.c}` }); if (r) UI.session.unshift(r.m.id); }
+      for (const l of ok) { const r = stockOp(l.pid, l.vid, 'sale', l.q, { pay: pay, sale, note: `Negozio online · ${d.c}` }); if (r) UI.session.unshift(r.m.id); }
     } catch (e) { toast(esc(e.message), 'bad'); return; }
-    sh.close(); feedback('add'); toast(`Ordine ${esc(d.c)} registrato · <b>${money(tot)}</b>`, 'ok');
-    renderSession?.();
+    sh.close(); feedback('add'); toast(`Ordine ${esc(d.c)} accettato · <b>${money(tot)}</b>`, 'ok');
+    renderSession();
+    setTimeout(() => paySheet(d.c, ok, tot), 250);
   });
+  const p = sh.el.querySelector('#oPay');
+  p && (p.onclick = () => { sh.close(); setTimeout(() => paySheet(d.c, ok, tot), 250); });
+}
+// link di pagamento Shopify per un ordine accettato: crea il carrello su Shopify e restituisce il checkout
+async function sfCheckout(code, lines) {
+  let c = Sf.cfg();
+  if (lines.some((l) => !c.map?.[l.vid])) { // prodotti nuovi: riabbino adesso
+    const r = await sfMap(c.d, c.k); await saveCfg({ sf: { ...c, map: r.map, miss: r.miss, at: Date.now() } }); c = Sf.cfg();
+  }
+  const out = lines.filter((l) => !c.map?.[l.vid]);
+  if (out.length) throw new Error(`Non trovo in Shopify: ${out.map((l) => fullName(l.p, l.v)).join(', ')}. Controlla che ci siano e che siano nel canale Headless.`);
+  const d = await sfQuery(c.d, c.k, 'mutation($l:[CartLineInput!]!,$a:[AttributeInput!],$n:String){cartCreate(input:{lines:$l,attributes:$a,note:$n}){cart{checkoutUrl} userErrors{message}}}',
+    { l: lines.map((l) => ({ merchandiseId: c.map[l.vid], quantity: l.q })), a: [{ key: 'Ordine', value: code }], n: `Ordine ${code} dal negozio online` });
+  const url = d.cartCreate?.cart?.checkoutUrl;
+  if (!url || !/^https:\/\//.test(url)) throw new Error('Shopify: ' + (d.cartCreate?.userErrors?.[0]?.message || 'nessun link di pagamento'));
+  return url;
+}
+function paySheet(code, lines, tot) {
+  const sh = sheet(`<div class="shead"><h2>Link di pagamento</h2>${xBtn}</div><div class="stack" id="pyBody"></div>`);
+  const box = sh.el.querySelector('#pyBody');
+  if (!Sf.ready()) {
+    box.innerHTML = `<p class="muted small">Ordine <b>${esc(code)}</b> · ${money(tot)}</p>
+      <p class="small">Il link di pagamento si crea con <b>Shopify</b>: funziona appena colleghi i pagamenti Shopify. L'ordine resta venduto: quando hai collegato Shopify riapri il link dell'ordine e tocca <b>Link di pagamento per il cliente</b>.</p>
+      <button class="btn primary xl" id="pyConn" type="button">Collega i pagamenti Shopify</button>`;
+    box.querySelector('#pyConn').onclick = () => { sh.close(); setTimeout(sfSheet, 250); };
+    return;
+  }
+  const make = async () => {
+    box.innerHTML = `<p class="muted small">Ordine <b>${esc(code)}</b> · ${money(tot)}</p><p class="small">Creo il link su Shopify…</p>`;
+    try {
+      const url = await sfCheckout(code, lines);
+      const msg = `Ciao! Il tuo ordine ${code} è confermato.\n` + lines.map((l) => `• ${l.q} × ${fullName(l.p, l.v)} – ${money(l.v.price * l.q)}`).join('\n')
+        + `\nTotale: ${money(tot)}\n\nPaga qui con carta, Apple Pay o Google Pay:\n${url}\n\nGrazie da ${SHOP_SIGN().name}!`;
+      box.innerHTML = `<p class="muted small">Ordine <b>${esc(code)}</b> · ${money(tot)}</p>
+        <div class="field"><span>Link di pagamento</span><input class="mono" id="pyUrl" readonly value="${esc(url)}"></div>
+        <a class="btn primary xl" id="pyWa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Manda al cliente su WhatsApp</a>
+        <div class="two"><button class="btn" id="pyCopy" type="button">${ICON.copy}Copia il messaggio</button>${navigator.share ? '<button class="btn" id="pyShare" type="button">Condividi</button>' : '<button class="btn" id="pyCopyUrl" type="button">Copia il link</button>'}</div>
+        <p class="tiny muted">Su WhatsApp scegli la chat del cliente. Il pagamento e l'ordine arrivano nel tuo Shopify con la nota <b>Ordine ${esc(code)}</b>.</p>`;
+      const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m, 'ok'); } catch { toast(esc(t)); } };
+      box.querySelector('#pyCopy').onclick = () => copy(msg, 'Messaggio copiato');
+      box.querySelector('#pyCopyUrl') && (box.querySelector('#pyCopyUrl').onclick = () => copy(url, 'Link copiato'));
+      box.querySelector('#pyShare') && (box.querySelector('#pyShare').onclick = () => navigator.share({ text: msg }).catch(() => {}));
+    } catch (e) {
+      box.innerHTML = `<p class="muted small">Ordine <b>${esc(code)}</b> · ${money(tot)}</p><p class="small" style="color:var(--bad)">${esc(e.message)}</p>
+        <button class="btn primary xl" id="pyAgain" type="button">Riprova</button>`;
+      box.querySelector('#pyAgain').onclick = make;
+    }
+  };
+  make();
 }
 $('#pubOrder').addEventListener('click', () => {
-  const sh = sheet(`<div class="shead"><h2>Registra un ordine</h2>${xBtn}</div><div class="stack">
+  const sh = sheet(`<div class="shead"><h2>Apri un ordine</h2>${xBtn}</div><div class="stack">
     <p class="muted small">Copia il messaggio dell'ordine che il cliente ti ha mandato su WhatsApp e incollalo qui (basta il link che c'è in fondo).</p>
     <label class="field"><span>Messaggio dell'ordine</span><textarea id="oTxt" rows="5" placeholder="Incolla qui"></textarea></label>
     <button class="btn primary xl" id="oGo" type="button">Apri l'ordine</button></div>`);
@@ -280,18 +328,10 @@ async function sfMap(d, k) {
   }
   return { map, miss, n: all.length };
 }
-// prima di pubblicare: abbina i prodotti nuovi messi in vendita (al massimo ogni 10 minuti)
-async function sfAutoMap() {
-  if (!Sf.ready()) return;
-  const c = Sf.cfg(); if (Date.now() - (c.at || 0) < 6e5) return;
-  const missing = [...S.products.values()].some((p) => p.pub && p.variants.some((v) => v.qty > 0 && !c.map?.[v.id]));
-  if (!missing) return;
-  try { const r = await sfMap(c.d, c.k); await saveCfg({ sf: { ...c, map: r.map, miss: r.miss, at: Date.now() } }); } catch { await saveCfg({ sf: { ...c, at: Date.now() } }); }
-}
 function renderSfState() {
   const el = $('#sfState'); if (!el) return;
   const c = Sf.cfg();
-  if (!Sf.ready()) { el.innerHTML = '<span style="color:var(--warn,#a15c00)">Non collegati.</span> Finché non li colleghi, alla cassa del negozio online non si può pagare.'; $('#sfBtn').textContent = 'Collega i pagamenti Shopify'; return; }
+  if (!Sf.ready()) { el.innerHTML = '<span style="color:var(--warn,#a15c00)">Non collegati.</span> Finché non li colleghi non puoi creare i link di pagamento per gli ordini.'; $('#sfBtn').textContent = 'Collega i pagamenti Shopify'; return; }
   const pub = [...S.products.values()].filter((p) => p.pub), ok = pub.filter((p) => p.variants.some((v) => c.map?.[v.id])).length;
   el.innerHTML = `<b>Collegati</b> a ${esc(c.d)} · ${ok} di ${pub.length} prodotti in vendita si possono pagare${c.miss?.length ? ` · <span style="color:var(--bad)">non trovati in Shopify: ${esc(c.miss.slice(0, 5).join(', '))}${c.miss.length > 5 ? '…' : ''}</span>` : ''}`;
   $('#sfBtn').textContent = 'Pagamenti Shopify';
@@ -299,7 +339,7 @@ function renderSfState() {
 function sfSheet() {
   const c = Sf.cfg();
   const sh = sheet(`<div class="shead"><h2>Pagamenti con Shopify</h2>${xBtn}</div><div class="stack">
-    <p class="muted small">Alla cassa del negozio online il cliente tocca <b>Paga</b> e finisce nel checkout di Shopify: carta, Apple Pay, Google Pay. L'ordine e l'incasso arrivano nel tuo Shopify.</p>
+    <p class="muted small">Quando accetti un ordine arrivato su WhatsApp, l'app crea il <b>link di pagamento di Shopify</b> da mandare al cliente: paga con carta, Apple Pay o Google Pay, e ordine e incasso arrivano nel tuo Shopify.</p>
     <label class="field"><span>Dominio del negozio Shopify</span><input id="sfD" class="mono" value="${esc(c.d || '')}" placeholder="tuonegozio.myshopify.com" autocapitalize="off" spellcheck="false" inputmode="url"></label>
     ${pwField('sfK', c.k ? 'Token Storefront (già salvato: lascia vuoto per tenerlo)' : 'Token Storefront (pubblico)', 'off')}
     <details class="vcard"><summary>${ICON.chev}<b class="grow">Dove trovo dominio e token</b></summary><div class="vbody"><ol class="small" style="padding-left:18px;margin:0;line-height:1.65">
@@ -308,7 +348,7 @@ function sfSheet() {
       <li>In <b>Storefront API</b> copia il <b>token di accesso pubblico</b> e incollalo qui.</li>
       <li>Rendi disponibili i prodotti nel canale Headless (dal prodotto: <i>Canali di vendita</i>).</li>
       <li>Il dominio è quello che finisce con <b>.myshopify.com</b> (Impostazioni → Domini).</li></ol>
-      <p class="tiny muted" style="margin-top:8px">Il token pubblico serve solo a leggere i prodotti e creare il carrello: Shopify lo pensa apposta per stare nei siti. I prodotti si abbinano da soli per codice SKU, oppure per nome e varianti.</p></div></details>
+      <p class="tiny muted" style="margin-top:8px">Il token resta solo su questo telefono: serve a leggere i prodotti e creare il carrello da pagare. I prodotti si abbinano da soli per codice SKU, oppure per nome e varianti.</p></div></details>
     <button class="btn primary xl" id="sfOk" type="button">${Sf.ready() ? 'Salva e riabbina i prodotti' : 'Collega Shopify'}</button>
     ${Sf.ready() ? '<button class="btn danger" id="sfOff" type="button">Scollega</button>' : ''}</div>`);
   const g = (id) => sh.el.querySelector('#' + id);
@@ -327,13 +367,10 @@ function sfSheet() {
       sh.close(); feedback('add');
       toast(`Collegato a <b>${esc(shop.shop?.name || d)}</b> · ${Object.keys(r.map).length} varianti abbinate${r.miss.length ? ` · ${r.miss.length} non trovate` : ''}`, 'ok');
       renderAltro();
-      if (Pub.ready()) publishNow({ force: true }).catch((e) => toast(esc(e.message), 'bad'));
-      else setTimeout(() => toast('Ora collega anche il negozio online, così i clienti vedono il tasto Paga', '', { label: 'Collega', run: shopSetupSheet }), 2600);
     } catch (e) { toast(esc(e.message), 'bad'); b.disabled = false; b.textContent = 'Collega Shopify'; }
   };
   g('sfOff') && (g('sfOff').onclick = () => confirmSheet('Scollegare i pagamenti Shopify?', 'Scollega', async () => {
-    await saveCfg({ sf: null }); sh.close(); toast('Scollegati: alla cassa non si può più pagare online'); renderAltro();
-    if (Pub.ready()) publishNow({ force: true }).catch(() => {});
+    await saveCfg({ sf: null }); sh.close(); toast('Scollegati: non si creano più i link di pagamento'); renderAltro();
   }));
 }
 $('#sfBtn').addEventListener('click', sfSheet);
