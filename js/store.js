@@ -6,7 +6,7 @@
  * Le modifiche in sospeso sono comunque tenute in una bozza, così non si perdono se il telefono chiude l'app.
  */
 
-const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'manual', theme: '', lastBackup: 0, pin: null, lockAfter: 0 };
+const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'auto', theme: '', lastBackup: 0, pin: null, lockAfter: 0 };
 const S = {
   db: null,
   cfg: { ...DEFAULT_CFG },
@@ -47,6 +47,8 @@ async function loadAll() {
   S.db = S.db || await idbOpen();
   const [prods, moves, cfg] = await Promise.all([idbGetAll('products'), idbGetAll('moves'), idbGet('meta', 'cfg')]);
   S.cfg = { ...DEFAULT_CFG, ...(cfg || {}) };
+  // dalla 1.1.1 il salvataggio automatico è la scelta di partenza (chi lo cambia dopo, resta con la sua scelta)
+  if ((S.cfg.cfgV || 0) < 2) { S.cfg.save = 'auto'; S.cfg.cfgV = 2; if (cfg) await idbPut('meta', S.cfg, 'cfg'); }
   CUR = S.cfg.cur || 'EUR';
   S.products = new Map(prods.map((p) => [p.id, normProduct(p)]));
   S.moves = new Map(moves.map((m) => [m.id, m]));

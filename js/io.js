@@ -202,7 +202,7 @@ function applyTheme() {
 }
 async function renderAltro() {
   $('#sStore').value = S.cfg.store || ''; $('#sCur').value = S.cfg.cur || 'EUR'; $('#sMin').value = S.cfg.min ?? 2; $('#sPrefix').value = S.cfg.prefix || '200';
-  $('#sSave').value = S.cfg.save || 'manual'; $('#sTheme').value = S.cfg.theme || '';
+  $('#sSave').value = S.cfg.save || 'auto'; $('#sTheme').value = S.cfg.theme || '';
   $('#sNeg').checked = !!S.cfg.neg; $('#sSound').checked = S.cfg.sound !== false; $('#sVibe').checked = S.cfg.vibe !== false;
   const pin = !!S.cfg.pin?.hash;
   $('#pinState').textContent = pin ? 'Attivo: l\'app chiede il PIN per aprirsi' : 'Non attivo: chiunque prenda il telefono può aprire l\'app';

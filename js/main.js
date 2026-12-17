@@ -59,7 +59,8 @@ try {
 
 // prima di chiudere: avvisa se ci sono modifiche non salvate (restano comunque nella bozza)
 addEventListener('beforeunload', (e) => { if (pendingCount()) { writeDraft(); e.preventDefault(); e.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && pendingCount()) writeDraft(); });
+// con il salvataggio automatico, uscendo dall'app si salva subito quello che manca
+document.addEventListener('visibilitychange', () => { if (document.hidden && pendingCount()) { if (S.cfg.save === 'auto') commit().catch(() => writeDraft()); else writeDraft(); } });
 
 async function boot() {
   UI.mode = MODES[pref('mode')] ? pref('mode') : 'sale';
@@ -77,7 +78,8 @@ async function boot() {
   if (Lock.enabled()) Lock.show();
   const restored = await applyDraft();
   route();
-  if (restored) toast(restored === 1 ? 'Ritrovata 1 modifica non salvata dall\'ultima volta' : `Ritrovate ${restored} modifiche non salvate dall'ultima volta`, '', { label: 'Rivedi', run: pendingSheet });
+  if (restored && S.cfg.save === 'auto') { await commit().catch(() => {}); render(); }
+  else if (restored) toast(restored === 1 ? 'Ritrovata 1 modifica non salvata dall\'ultima volta' : `Ritrovate ${restored} modifiche non salvate dall'ultima volta`, '', { label: 'Rivedi', run: pendingSheet });
   // chiede al browser di non cancellare l'archivio quando manca spazio
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* */ }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

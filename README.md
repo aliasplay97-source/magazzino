@@ -9,10 +9,8 @@ Gestionale di magazzino che si installa sul telefono. Non serve Claude, non serv
   - Puoi applicare l'operazione subito a ogni lettura, oppure usare il **carrello** con sconto (in € o in %) e metodo di pagamento.
   - Ogni operazione si può annullare.
 - **Varianti vere**, fino a 3 opzioni per prodotto (per esempio *Colore cuore*: Rosa, Bianco). Ogni variante ha la sua giacenza, il suo prezzo e costo, il suo codice a barre e QR, il suo SKU, la sua posizione e la sua foto. Se il cuore rosa finisce, il bianco resta disponibile.
-- **Salvataggio quando decidi tu.** Le modifiche si accumulano e premi **Salva** quando vuoi.
-  - Con **Rivedi** vedi l'elenco delle modifiche, con **Annulla tutte le modifiche** torni all'ultimo salvataggio.
-  - Se l'app si chiude prima del salvataggio, alla riapertura ritrovi le modifiche in sospeso.
-  - Nelle impostazioni puoi passare al salvataggio automatico.
+- **Salvataggio automatico**: ogni vendita, carico o modifica si salva da sola. Un movimento sbagliato si annulla con la freccia ↶.
+  - In **Altro → Impostazioni → Salvataggio** puoi scegliere *Manuale*: le modifiche si accumulano e premi **Salva** quando vuoi, con **Rivedi** per vederle e **Annulla tutte le modifiche** per tornare indietro.
 - **Codici generati in automatico**: EAN-13 validi (prefisso modificabile) e SKU. Codici a barre e QR si possono condividere come immagine.
 - **Etichette in PDF**:
   - formati: fogli A4 3×8, 4×10 e 5×13; rotoli 50×30, 40×25 e 62×29; etichette gioielli 30×20;
