@@ -44,7 +44,9 @@ const LOOKS = [['#1f2a44', '#2b2622'], ['#7a2e3b', '#3a2a1e'], ['#2f5d50', '#1d1
 const me = { x: 6 * T, y: 17.4 * T, dir: 'up', phase: 0, path: [], target: null, look: LOOKS[Math.floor(Math.random() * LOOKS.length)], name: 'Tu' };
 try { const l = JSON.parse(localStorage.getItem('eldra_look') || 'null'); if (Array.isArray(l)) me.look = l; else localStorage.setItem('eldra_look', JSON.stringify(me.look)); } catch { /* */ }
 const clerk = { x: 2.4 * T, y: 3.35 * T, dir: 'down', phase: 0, look: ['#18171a', '#231c17'], beard: true };
-const others = []; // altri clienti collegati: arriveranno più avanti
+const others = new Map(); // altri clienti collegati in questo momento
+let atTill = false, liveSent = 0, liveMoving = false;
+const lookIdx = () => Math.max(0, LOOKS.findIndex((l) => l[0] === me.look[0] && l[1] === me.look[1]));
 let bubble = null, inside = false, keys = new Set();
 let cart = []; try { cart = JSON.parse(localStorage.getItem('eldra_cart') || '[]'); } catch { cart = []; }
 
@@ -399,7 +401,7 @@ function draw() {
   // arredi e persone in ordine di profondità
   const list = F.map((o) => ({ y: o.Y + o.H, o }));
   list.push({ y: clerk.y, p: clerk });
-  for (const p of others) list.push({ y: p.y, p, label: p.name });
+  for (const p of others.values()) list.push({ y: p.y, p, label: p.till ? 'Alla cassa' : '' });
   if (inside) list.push({ y: me.y, p: me, label: me.name });
   list.sort((a, b) => a.y - b.y);
   for (const e of list) {
@@ -517,9 +519,48 @@ function frame(ts) {
     me.phase += step * 0.33; moved = true;
   }
   if (moved) nearCassa();
+  if (inside) {
+    const now = performance.now();
+    if ((moved && now - liveSent > 160) || (!moved && liveMoving)) { liveMoving = moved; liveSent = now; Live.move(liveState()); }
+  }
+  if (stepOthers(dt)) dirty = true;
   if (moved || dirty || ts - lastDraw > 140) { draw(); lastDraw = ts; dirty = false; }
   requestAnimationFrame(frame);
 }
+/* ---------- clienti collegati ---------- */
+function liveState() { return { x: me.x / T, y: me.y / T, dir: me.dir, moving: liveMoving, look: lookIdx(), till: atTill }; }
+function stepOthers(dt) {
+  let any = false;
+  for (const p of others.values()) {
+    const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+    if (d > 4 * T) { p.x = p.tx; p.y = p.ty; any = true; continue; }
+    if (d > 0.5) {
+      const step = Math.min(d, Math.max(130, d * 4) * dt);
+      p.x += dx / d * step; p.y += dy / d * step; p.phase += step * 0.33; p.moving = true; any = true;
+      if (d > 2) p.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    } else if (p.moving) { p.moving = p.remoteMoving; if (!p.moving) p.dir = p.rdir; any = true; }
+  }
+  return any;
+}
+Live.on({
+  peer(id, d) {
+    let p = others.get(id);
+    if (!p) { p = { x: d.x * T, y: d.y * T, dir: d.dir, phase: 0, path: null }; others.set(id, p); if (inside && d.y > 15) p.y = 17.6 * T; }
+    p.tx = d.x * T; p.ty = d.y * T; p.rdir = d.dir; p.remoteMoving = d.moving; p.look = LOOKS[d.look % LOOKS.length]; p.till = d.till;
+    if (!d.moving && Math.hypot(p.tx - p.x, p.ty - p.y) < 1) p.dir = d.dir;
+    dirty = true;
+  },
+  leave(id) { others.delete(id); dirty = true; },
+  status({ online, count }) {
+    const el = $('#live'); if (!el) return;
+    el.hidden = !online || !inside;
+    $('#liveN').textContent = count + 1;
+    el.setAttribute('aria-label', count ? `${count + 1} persone nel negozio adesso` : 'Sei solo tu nel negozio adesso');
+  },
+});
+$('#live')?.addEventListener('click', () => { const n = Live.count; toast(n ? `${n === 1 ? 'C\'è un\'altra persona' : `Ci sono altre ${n} persone`} nel negozio adesso` : 'Per ora sei solo tu nel negozio'); });
+function liveJoin() { if (inside && !document.hidden) { liveSent = performance.now(); Live.join(liveState()); } }
+function liveLeave() { Live.leave(); others.clear(); $('#live').hidden = true; dirty = true; }
 function nearCassa() {
   const d = Math.hypot(me.x - 4 * T, me.y - 5.5 * T);
   if (d < 1.6 * T && (!bubble || performance.now() > bubble.until + 20000)) bubble = { p: clerk, text: cart.length ? 'Ciao! Ti preparo il conto?' : `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 };
@@ -566,6 +607,7 @@ function openPanel(html) {
 function closePanel(fromPop) {
   if (!panelOpen) return;
   panelOpen = false; $('#panel').hidden = true; $('#scrim').hidden = true; renderOwnerNote();
+  if (atTill) { atTill = false; Live.move(liveState()); }
   if (!fromPop) history.back();
 }
 addEventListener('popstate', () => { if (panelOpen) closePanel(true); });
@@ -650,6 +692,7 @@ function openCheckout() {
   bindQty(openCheckout);
   $('#empty') && ($('#empty').onclick = () => { cart = []; saveCart(); openCheckout(); });
   bubble = { p: clerk, text: rows.length ? 'Ecco il tuo conto!' : 'Ciao! Fai pure un giro', until: performance.now() + 3000 };
+  if (!atTill) { atTill = true; Live.move(liveState()); }
 }
 
 let toastT = 0;
@@ -748,9 +791,10 @@ function enterShop() {
   h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000);
   setTimeout(() => { bubble = { p: clerk, text: `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 }; }, 900);
   try { sessionStorage.setItem('eldra_in', '1'); } catch { /* */ }
+  liveJoin();
 }
 function exitShop() {
-  closePanel(); inside = false; $('#bar').hidden = true; $('#hint').hidden = true;
+  closePanel(); inside = false; $('#bar').hidden = true; $('#hint').hidden = true; liveLeave();
   $('#welcome').hidden = false; requestAnimationFrame(() => $('#welcome').classList.remove('out'));
   try { sessionStorage.removeItem('eldra_in'); } catch { /* */ }
 }
@@ -758,7 +802,11 @@ $('#enterBtn').addEventListener('click', enterShop);
 $('#exitBtn').addEventListener('click', exitShop);
 $('#listBtn').addEventListener('click', openList);
 $('#cartBtn').addEventListener('click', openCart);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); dirty = true; if (OWNER) loadCatalog(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { liveLeave(); return; }
+  last = performance.now(); dirty = true; if (OWNER) loadCatalog(); liveJoin();
+});
+addEventListener('pagehide', () => Live.leave());
 
 resize();
 saveCart();

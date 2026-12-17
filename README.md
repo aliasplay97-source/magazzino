@@ -62,6 +62,14 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
 
+### Clienti collegati
+
+Chi è dentro il negozio vede gli altri clienti collegati in quel momento: ognuno è un personaggio che cammina tra gli scaffali, con l'etichetta **Alla cassa** quando è al bancone. In alto c'è il numero di persone nel negozio (toccalo per il dettaglio).
+
+- I telefoni si scambiano la posizione tramite due *ripetitori* pubblici gratuiti (MQTT: `broker.emqx.io` e `broker.hivemq.com`): se uno non risponde si continua con l'altro.
+- Si manda solo: posizione, direzione, colore dei vestiti e se si è alla cassa. **Nessun nome, nessun dato personale, niente cestino.**
+- Chi esce dal negozio, chiude la pagina o passa a un'altra app sparisce subito (al massimo dopo 15 secondi).
+
 ## Accesso proprietario
 
 Il gestionale (cassa, scansione, magazzino, report) è protetto da nome utente e password. Dal negozio: **Accesso proprietario** in basso.

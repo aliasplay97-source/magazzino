@@ -1,11 +1,11 @@
 /* Funzionamento offline: l'app resta disponibile anche senza connessione.
  * Prima prova la rete (così arrivano subito gli aggiornamenti); se la rete manca o è lenta usa la copia salvata. */
-const VERSION = '1.2.2';
+const VERSION = '1.3.0';
 const CACHE = 'magazzino-v' + VERSION;
 const V = '?v=' + VERSION;
 const CORE = [
   './', 'negozio.html', 'manifest.webmanifest', 'css/app.css' + V, 'css/shop.css' + V, 'fonts/inter.woff2', 'fonts/cormorant.woff2',
-  ...['core', 'store', 'zones', 'scanner', 'codes', 'app', 'products', 'views', 'io', 'lock', 'auth', 'publish', 'main', 'shop'].map((f) => `js/${f}.js${V}`),
+  ...['core', 'store', 'zones', 'scanner', 'codes', 'app', 'products', 'views', 'io', 'lock', 'auth', 'publish', 'main', 'live', 'shop'].map((f) => `js/${f}.js${V}`),
   'vendor/zxing.min.js', 'vendor/bwip-js.min.js', 'vendor/jspdf.umd.min.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
