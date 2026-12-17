@@ -4,6 +4,8 @@
 const VIEWS = { cassa: 'Cassa', prodotti: 'Prodotti', report: 'Report', storico: 'Storico', altro: 'Altro' };
 
 function route() {
+  const oh = /^#ordine=([\w-]+)$/.exec(location.hash);
+  if (oh && typeof openOrder === 'function' && S.cfg) { history.replaceState(history.state, '', location.pathname + '#altro'); setTimeout(() => openOrder(oh[1]), 50); }
   const v = location.hash.slice(1);
   UI.view = VIEWS[v] ? v : 'cassa';
   Object.keys(VIEWS).forEach((k) => { $('#v-' + k).hidden = k !== UI.view; });
@@ -65,7 +67,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && pen
 async function boot() {
   // chi non ha fatto l'accesso va al negozio online (il gestionale si apre con ?accedi)
   let hasSid = false; try { hasSid = !!localStorage.getItem('mg_sid'); } catch { /* */ }
-  if (!hasSid && !/[?&]accedi\b/.test(location.search)) { location.replace('negozio.html'); return; }
+  // il link di un ordine del negozio online porta al gestionale anche senza accesso (si chiede la password)
+  const orderHash = /^#ordine=([\w-]+)$/.exec(location.hash)?.[1] || '';
+  if (!hasSid && !orderHash && !/[?&]accedi\b/.test(location.search)) { location.replace('negozio.html'); return; }
   UI.mode = MODES[pref('mode')] ? pref('mode') : 'sale';
   UI.instant = pref('instant') !== '0';
   const lf = pref('lfmt'), lc = pref('lcode'); if (lf) $('#lFmt').value = lf; if (lc) $('#lCode').value = lc;
@@ -82,6 +86,7 @@ async function boot() {
   if (/[?&]accedi\b/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash);
   if (how === 'session' && Lock.enabled()) Lock.show();
   const restored = await applyDraft();
+  if (orderHash) history.replaceState(history.state, '', location.pathname + '#altro');
   route();
   if (restored && S.cfg.save === 'auto') { await commit().catch(() => {}); render(); }
   else if (restored) toast(restored === 1 ? 'Ritrovata 1 modifica non salvata dall\'ultima volta' : `Ritrovate ${restored} modifiche non salvate dall'ultima volta`, '', { label: 'Rivedi', run: pendingSheet });
@@ -90,6 +95,7 @@ async function boot() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   schedulePublish(4000); // se il negozio online è rimasto indietro
   if (location.hash === '#collega') { location.hash = '#altro'; setTimeout(shopSetupSheet, 350); }
+  if (orderHash) setTimeout(() => openOrder(orderHash), 350);
   // promemoria backup
   if (S.products.size && (!S.cfg.lastBackup || Date.now() - S.cfg.lastBackup > 14 * 864e5) && !sessionStorage.getItem('mg_bk')) {
     sessionStorage.setItem('mg_bk', '1');

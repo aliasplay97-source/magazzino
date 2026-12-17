@@ -62,6 +62,22 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
 
+### Pagamento alla cassa
+
+Alla cassa il cliente vede il conto, sceglie **ritiro in negozio** o **spedizione** e come pagare:
+
+- **PayPal o carta**: si apre PayPal con l'importo già compilato (serve il tuo nome di *paypal.me*).
+- **Bonifico**: intestatario, IBAN, importo e causale con il codice dell'ordine, ognuno con il tasto *copia*.
+- **Al ritiro in negozio**: paga quando passa a ritirare.
+
+Poi manda l'ordine su **WhatsApp** al numero del negozio, con un codice (es. `ELD-7K3QF`), i prodotti, il totale, il modo di pagamento e, se c'è la spedizione, nome e indirizzo. Nome e indirizzo non restano salvati da nessuna parte: arrivano solo a te nel messaggio.
+
+**Impostazioni** (Altro → Negozio online → Impostazioni / Collega il negozio): nome di paypal.me, intestatario e IBAN (controllato), pagamento al ritiro sì/no, costo della spedizione (vuoto = solo ritiro, 0 = gratis). PayPal e IBAN li vedono i clienti alla cassa.
+
+**Registrare l'ordine nel magazzino:** in fondo al messaggio WhatsApp c'è un link. Toccalo (o copia il messaggio e incollalo in *Altro → Negozio online → Registra un ordine ricevuto*): si apre l'ordine con le quantità che hai. Quando hai ricevuto il pagamento tocca **Registra la vendita**: le quantità scendono, la vendita va nei report come *PayPal online* / *Bonifico online* / *Al ritiro online*, e il negozio online si aggiorna. Lo stesso ordine non si può registrare due volte.
+
+> Importante: PayPal e bonifico arrivano direttamente a te. Prima di spedire o consegnare, controlla di aver ricevuto davvero l'importo giusto.
+
 ### Clienti collegati
 
 Chi è dentro il negozio vede gli altri clienti collegati in quel momento: ognuno è un personaggio che cammina tra gli scaffali, con l'etichetta **Alla cassa** quando è al bancone. In alto c'è il numero di persone nel negozio (toccalo per il dettaglio).

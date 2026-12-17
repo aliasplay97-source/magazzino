@@ -681,18 +681,106 @@ function openCart() {
   bindQty(openCart);
   $('#toCassa') && ($('#toCassa').onclick = () => { closePanel(); goTo(F.find((o) => o.zone === 'cassa'), openCheckout); });
 }
+/* ---------- cassa: conto, consegna, pagamento ---------- */
+let PAY = shopPay(null);
+const PAY_NAME = { pp: 'PayPal o carta', bb: 'Bonifico', rt: 'Al ritiro in negozio', ac: 'Da concordare' };
+const ck = { d: 'r', m: '', name: '', addr: '', city: '' }; // scelte del cliente alla cassa (solo finché la scheda è aperta)
+try { Object.assign(ck, JSON.parse(sessionStorage.getItem('eldra_ck') || '{}')); } catch { /* */ }
+let order = null; try { order = JSON.parse(localStorage.getItem('eldra_order') || 'null'); if (!order?.c || Date.now() - order.at > 2 * 864e5) order = null; } catch { order = null; }
+const saveOrder = () => { try { if (order) localStorage.setItem('eldra_order', JSON.stringify(order)); else localStorage.removeItem('eldra_order'); } catch { /* */ } };
+const waNum = () => (CAT.shop?.wa || '').replace(/\D/g, '');
+const fmt2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
+function methods() {
+  const m = [];
+  if (PAY.pp) m.push('pp'); if (PAY.iban && PAY.ibn) m.push('bb'); if (PAY.pick && ck.d === 'r') m.push('rt');
+  return m.length ? m : ['ac'];
+}
 function openCheckout() {
-  const rows = cartRows(), wa = (CAT.shop?.wa || '').replace(/\D/g, '');
-  const total = rows.reduce((s, x) => s + x.v.p * x.r.q, 0);
-  const msg = `Ciao! Vorrei ordinare da ${CAT.shop?.name || 'ELDRA'}:\n` + rows.map(({ r, it, v }) => `• ${r.q} × ${it.t}${vLab(it, v) ? ' (' + vLab(it, v) + ')' : ''} – ${money(v.p * r.q)}`).join('\n') + `\nTotale: ${money(total)}`;
-  openPanel(`${head('Cassa', rows.length ? 'Il tuo conto' : 'Benvenuto!')}${cartHtml(true)}
-    ${rows.length ? `${wa ? `<a class="btn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19Z"/></svg>Ordina su WhatsApp</a>` : ''}
-      <div class="note">Il pagamento online arriva presto. ${wa ? 'Intanto puoi mandarci l\'ordine su WhatsApp e ritirarlo in negozio.' : 'Intanto mostra questo conto in negozio: te lo teniamo da parte.'}</div>
-      <button class="btn" id="empty" type="button">Svuota il cestino</button>` : '<div class="note">Scegli i prodotti dagli scaffali: quando hai finito torna qui alla cassa.</div>'}`);
-  bindQty(openCheckout);
-  $('#empty') && ($('#empty').onclick = () => { cart = []; saveCart(); openCheckout(); });
-  bubble = { p: clerk, text: rows.length ? 'Ecco il tuo conto!' : 'Ciao! Fai pure un giro', until: performance.now() + 3000 };
+  if (order) { showOrder(); } else {
+    const rows = cartRows(), wa = waNum();
+    openPanel(`${head('Cassa', rows.length ? 'Il tuo conto' : 'Benvenuto!')}${cartHtml(true)}
+      ${rows.length ? (wa ? '<button class="btn dark" id="toPay" type="button">Procedi all\'ordine</button><button class="btn" id="empty" type="button">Svuota il cestino</button>'
+        : '<div class="note">Mostra questo conto in negozio: te lo teniamo da parte.</div><button class="btn" id="empty" type="button">Svuota il cestino</button>')
+        : '<div class="note">Scegli i prodotti dagli scaffali: quando hai finito torna qui alla cassa.</div>'}`);
+    bindQty(openCheckout);
+    $('#empty') && ($('#empty').onclick = () => { cart = []; saveCart(); openCheckout(); });
+    $('#toPay') && ($('#toPay').onclick = openDetails);
+    bubble = { p: clerk, text: rows.length ? 'Ecco il tuo conto!' : 'Ciao! Fai pure un giro', until: performance.now() + 3000 };
+  }
   if (!atTill) { atTill = true; Live.move(liveState()); }
+}
+function openDetails() {
+  const rows = cartRows(); if (!rows.length) { openCheckout(); return; }
+  const ms = methods(); if (!ms.includes(ck.m)) ck.m = ms[0];
+  const sub = rows.reduce((s, x) => s + x.v.p * x.r.q, 0), ship = ck.d === 's' ? PAY.ship || 0 : 0;
+  const chip = (k, v, lab) => `<button class="chip" type="button" data-${k}="${v}" aria-pressed="${ck[k] === v}">${esc(lab)}</button>`;
+  openPanel(`<button class="back" id="bk" type="button">${BACK_SVG}Il conto</button>${head('Cassa', 'Consegna e pagamento')}
+    <div class="olab">Consegna</div><div class="chips">${chip('d', 'r', 'Ritiro in negozio')}${PAY.ship !== null ? chip('d', 's', `Spedizione · ${PAY.ship ? money(PAY.ship) : 'gratis'}`) : ''}</div>
+    <label class="fld"><span>Nome e cognome</span><input id="cName" autocomplete="name" value="${esc(ck.name)}"></label>
+    ${ck.d === 's' ? `<label class="fld"><span>Indirizzo</span><input id="cAddr" autocomplete="street-address" value="${esc(ck.addr)}" placeholder="Via e numero civico"></label>
+      <label class="fld"><span>CAP e città</span><input id="cCity" autocomplete="address-level2" value="${esc(ck.city)}" placeholder="Es. 20121 Milano"></label>` : ''}
+    <div class="olab">Pagamento</div><div class="chips">${ms.map((m) => chip('m', m, PAY_NAME[m])).join('')}</div>
+    ${ck.m === 'ac' ? '<div class="note">Ti diciamo noi come pagare quando riceviamo l\'ordine su WhatsApp.</div>' : ''}
+    <div class="sumr"><span>Prodotti</span><span>${money(sub)}</span></div>${ck.d === 's' ? `<div class="sumr"><span>Spedizione</span><span>${ship ? money(ship) : 'gratis'}</span></div>` : ''}
+    <div class="tot"><span>Totale</span><b>${money(sub + ship)}</b></div>
+    <button class="btn dark" id="cOk" type="button">Conferma l'ordine</button>
+    <p class="fine">Nome e indirizzo arrivano solo al negozio, nel messaggio WhatsApp: non restano salvati da nessuna parte.</p>`);
+  const keep = () => { ck.name = $('#cName').value.trim(); if ($('#cAddr')) { ck.addr = $('#cAddr').value.trim(); ck.city = $('#cCity').value.trim(); } try { sessionStorage.setItem('eldra_ck', JSON.stringify(ck)); } catch { /* */ } };
+  $('#bk').onclick = () => { keep(); openCheckout(); };
+  $('#pbody').querySelectorAll('[data-d],[data-m]').forEach((b) => { b.onclick = () => { keep(); if (b.dataset.d) ck.d = b.dataset.d; else ck.m = b.dataset.m; openDetails(); }; });
+  $('#cOk').onclick = () => {
+    keep();
+    if (ck.name.length < 2) { toast('Scrivi il tuo nome'); $('#cName').focus(); return; }
+    if (ck.d === 's' && (ck.addr.length < 4 || ck.city.length < 3)) { toast('Scrivi l\'indirizzo per la spedizione'); return; }
+    const pre = (CAT.shop?.name || '').replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase() || 'ORD';
+    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = crypto.getRandomValues(new Uint8Array(5));
+    order = { c: `${pre}-${[...rnd].map((x) => AB[x % AB.length]).join('')}`, at: Date.now(), m: ck.m, d: ck.d, ship, sub, tot: sub + ship,
+      name: ck.name, addr: ck.d === 's' ? `${ck.addr}, ${ck.city}` : '',
+      items: rows.map(({ r, it, v }) => ({ pid: it.id, vid: v.id, q: r.q, p: v.p, t: it.t + (vLab(it, v) ? ` (${vLab(it, v)})` : '') })) };
+    saveOrder(); showOrder();
+  };
+}
+function orderMsg(o) {
+  const link = new URL('index.html', location.href).href + '#ordine=' + b64u(JSON.stringify({ c: o.c, m: o.m, d: o.d, s: o.ship, i: o.items.map((x) => [x.pid, x.vid, x.q, x.p]) }));
+  return `Ciao! Nuovo ordine ${o.c} dal negozio online di ${CAT.shop?.name || 'ELDRA'}\n`
+    + o.items.map((x) => `• ${x.q} × ${x.t} – ${money(x.p * x.q)}`).join('\n')
+    + (o.d === 's' ? `\nSpedizione: ${o.ship ? money(o.ship) : 'gratis'}` : '') + `\nTotale: ${money(o.tot)}`
+    + `\nPagamento: ${PAY_NAME[o.m] || ''}${o.m === 'pp' ? ' (paypal.me)' : ''}`
+    + `\nConsegna: ${o.d === 's' ? 'spedizione a ' + o.name + ', ' + o.addr : 'ritiro in negozio'}\nNome: ${o.name}`
+    + `\n\nPer il negozio, registra l'ordine qui:\n${link}`;
+}
+function b64u(s) { return btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';
+function showOrder() {
+  const o = order, wa = waNum(), amt = fmt2(o.tot), cur = CAT.cur || 'EUR';
+  const waHref = `https://wa.me/${wa}?text=${encodeURIComponent(orderMsg(o))}`;
+  const row = (lab, val, copy) => `<div class="bk"><div class="grow"><span>${esc(lab)}</span><b>${esc(val)}</b></div>${copy ? `<button type="button" data-copy="${esc(copy)}" aria-label="Copia ${esc(lab)}">${COPY_SVG}</button>` : ''}</div>`;
+  let pay = '';
+  if (o.m === 'pp' && PAY.pp) pay = `<div class="pstep"><i>1</i>Paga con PayPal o con la carta: l'importo è già scritto.</div>
+    <a class="btn pp" href="https://paypal.me/${encodeURIComponent(PAY.pp)}/${amt}${cur}" target="_blank" rel="noopener">Paga ${money(o.tot)} con PayPal</a>
+    <div class="pstep"><i>2</i>Poi manda l'ordine al negozio:</div>`;
+  else if (o.m === 'bb' && PAY.iban) pay = `<div class="pstep"><i>1</i>Fai il bonifico con questi dati:</div>
+    <div class="bank">${row('Intestatario', PAY.ibn, PAY.ibn)}${row('IBAN', PAY.iban.replace(/(.{4})/g, '$1 ').trim(), PAY.iban)}${row('Importo', money(o.tot), amt.replace('.', ','))}${row('Causale', 'Ordine ' + o.c, 'Ordine ' + o.c)}</div>
+    <div class="pstep"><i>2</i>Poi manda l'ordine al negozio:</div>`;
+  else if (o.m === 'rt') pay = `<div class="note">Paghi quando passi a ritirare in negozio. Manda l'ordine così te lo teniamo da parte.</div>`;
+  openPanel(`${head('Ordine ' + o.c, 'Quasi fatto!')}
+    <div class="sumr"><span>${o.items.reduce((s, x) => s + x.q, 0)} ${o.items.length === 1 && o.items[0].q === 1 ? 'prodotto' : 'prodotti'} · ${o.d === 's' ? 'spedizione' : 'ritiro in negozio'}</span><b>${money(o.tot)}</b></div>
+    ${pay}
+    <a class="btn wa" id="send" href="${esc(waHref)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19Z"/></svg>Manda l'ordine su WhatsApp</a>
+    <button class="btn" id="undo" type="button">Annulla l'ordine</button>`);
+  $('#pbody').querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiato'); } catch { toast(b.dataset.copy); } }; });
+  $('#undo').onclick = () => { order = null; saveOrder(); openCheckout(); };
+  $('#send').addEventListener('click', () => { setTimeout(() => thanks(o, waHref), 600); });
+}
+function thanks(o, waHref) {
+  // gli articoli ordinati escono dal cestino
+  cart = cart.filter((r) => !o.items.some((x) => x.pid === r.pid && x.vid === r.vid)); saveCart();
+  order = null; saveOrder();
+  openPanel(`${head('Ordine ' + o.c, 'Grazie!')}
+    <div class="thx"><b>Ordine inviato</b>Ti rispondiamo su WhatsApp${o.d === 's' ? ' per la spedizione' : ' quando è pronto da ritirare'}.${o.m === 'bb' ? ' Ricorda di fare il bonifico con la causale <b>Ordine ' + esc(o.c) + '</b>.' : ''}</div>
+    <button class="btn dark" data-x type="button">Torna al negozio</button>
+    <a class="btn" href="${esc(waHref)}" target="_blank" rel="noopener">Non si è aperto WhatsApp? Riprova</a>`);
+  bubble = { p: clerk, text: 'Grazie e a presto!', until: performance.now() + 4000 };
 }
 
 let toastT = 0;
@@ -739,7 +827,7 @@ async function localCatalog() {
         v: await Promise.all(vars.map(async (v) => ({ id: v.id, o: v.opts || [], p: Math.round((+v.price || 0) * 100) / 100, img: await url(v.img) }))) });
     }
     const sh = cfg.shop || {};
-    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, '') }, items },
+    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, ''), pay: shopPay(sh) }, items },
       connected: !!cfg.gh?.token, total: [...prods.values()].filter((p) => p.pub).length };
   } catch { return null; } finally { db.close(); }
 }
@@ -755,6 +843,7 @@ async function loadCatalog() {
   OWNER = await localCatalog();
   if (OWNER) CAT = OWNER.cat;
   catLoaded = true;
+  PAY = shopPay(CAT.shop?.pay);
   BYZ = {}; ITEM = new Map();
   for (const it of CAT.items) { if (!it?.v?.length) continue; const z = ZONE_BY_ID[it.z] ? it.z : zoneOf({ cat: it.c, title: it.t }); it.z = z; (BYZ[z] ||= []).push(it); ITEM.set(it.id, it); }
   // il cestino tiene solo ciò che è ancora disponibile
@@ -787,7 +876,7 @@ function enterShop() {
   $('#bar').hidden = false; inside = true;
   me.x = 6 * T; me.y = 17.5 * T; me.dir = 'up'; me.path = [{ x: 6 * T, y: 15.6 * T }]; me.target = null;
   const n = CAT.items.length;
-  const h = $('#hint'); h.innerHTML = n ? 'Tocca il pavimento per camminare<br>Tocca uno scaffale per vedere i prodotti' : 'I prodotti in vendita online arriveranno presto.<br>Intanto fai un giro nel negozio!';
+  const h = $('#hint'); h.innerHTML = n || !catLoaded ? 'Tocca il pavimento per camminare<br>Tocca uno scaffale per vedere i prodotti' : 'I prodotti in vendita online arriveranno presto.<br>Intanto fai un giro nel negozio!';
   h.hidden = false; setTimeout(() => { h.hidden = true; }, 6000);
   setTimeout(() => { bubble = { p: clerk, text: `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 }; }, 900);
   try { sessionStorage.setItem('eldra_in', '1'); } catch { /* */ }

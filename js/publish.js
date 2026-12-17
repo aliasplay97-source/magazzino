@@ -30,7 +30,7 @@ function buildCatalog() {
       v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img) })),
     });
   }
-  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, '') }, items };
+  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''), pay: shopPay(S.cfg.shop) }, items };
 }
 async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8(s)))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -128,14 +128,22 @@ function renderPubState() {
 }
 
 function shopSetupSheet() {
-  const g0 = Pub.cfg(), sign = SHOP_SIGN();
+  const g0 = Pub.cfg(), sign = SHOP_SIGN(), s0 = S.cfg.shop || {}, pay0 = shopPay(s0);
   const sh = sheet(`<div class="shead"><h2>Negozio online</h2>${xBtn}</div><div class="stack">
     <div class="section-title">Insegna</div>
     <div class="two"><label class="field"><span>Nome</span><input id="ssName" value="${esc(sign.name)}"></label><label class="field"><span>Città</span><input id="ssCity" value="${esc(sign.city)}"></label></div>
     <label class="field"><span>Sottotitolo</span><input id="ssTag" value="${esc(sign.tagline)}"></label>
     <label class="field"><span>Firma</span><input id="ssBy" value="${esc(sign.by)}" placeholder="Facoltativa"></label>
     <label class="field"><span>WhatsApp per gli ordini</span><input id="ssWa" value="${esc(sign.wa)}" inputmode="tel" placeholder="Es. +39 333 1234567"></label>
-    <p class="tiny muted">Alla cassa del negozio online il cliente può mandarti l'ordine su WhatsApp a questo numero.</p>
+    <p class="tiny muted">Alla cassa del negozio online il cliente ti manda l'ordine su WhatsApp a questo numero.</p>
+    <div class="section-title">Pagamenti alla cassa</div>
+    <label class="field"><span>PayPal: il tuo nome di paypal.me</span><input id="ssPp" value="${esc(pay0.pp)}" placeholder="Es. eldramilano (vuoto = niente PayPal)" autocapitalize="off" spellcheck="false"></label>
+    <p class="tiny muted">Lo trovi nell'app PayPal → profilo → <b>paypal.me</b>. Il cliente paga con PayPal o con la carta e l'importo è già compilato.</p>
+    <label class="field"><span>Bonifico: intestatario</span><input id="ssIbn" value="${esc(s0.ibn || '')}" placeholder="Nome sul conto (vuoto = niente bonifico)"></label>
+    <label class="field"><span>IBAN</span><input id="ssIban" class="mono" value="${esc(s0.iban || '')}" placeholder="IT00 X000 0000 0000 0000 0000 000" autocapitalize="characters" spellcheck="false"></label>
+    <label class="toggle"><input type="checkbox" id="ssPick" ${pay0.pick ? 'checked' : ''}><span>Pagamento al ritiro in negozio</span></label>
+    <label class="field"><span>Spedizione (€)</span><input id="ssShip" value="${esc(s0.ship ?? '')}" inputmode="decimal" placeholder="Vuoto = solo ritiro in negozio"></label>
+    <p class="tiny muted">Scrivi il costo della spedizione (0 = gratis). Lascialo vuoto se i clienti ritirano solo in negozio. PayPal e IBAN li vedono i clienti alla cassa.</p>
     <div class="section-title">Collegamento</div>
     <label class="field"><span>Repository GitHub</span><input id="ssRepo" class="mono" value="${esc(g0.repo || Pub.defaultRepo())}" placeholder="utente/repository" autocapitalize="off" spellcheck="false"></label>
     ${pwField('ssTok', g0.token ? 'Token (già salvato: lascia vuoto per tenerlo)' : 'Token GitHub', 'off')}
@@ -157,8 +165,14 @@ function shopSetupSheet() {
   g('ssOk').onclick = async () => {
     const repo = g('ssRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
     const token = g('ssTok').value.trim() || g0.token || '';
-    await saveCfg({ shop: { name: g('ssName').value.trim() || 'ELDRA', city: g('ssCity').value.trim(), tagline: g('ssTag').value.trim(), by: g('ssBy').value.trim(), wa: g('ssWa').value.trim() } });
-    if (!repo && !token) { sh.close(); toast('Insegna salvata', 'ok'); renderAltro(); return; }
+    const pp = ppUser(g('ssPp').value), iban = g('ssIban').value.replace(/\s+/g, '').toUpperCase(), ship = g('ssShip').value.trim().replace(',', '.');
+    if (pp && !shopPay({ pp }).pp) { toast('Il nome di paypal.me non è valido', 'bad'); return; }
+    if (iban && !ibanOk(iban)) { toast('IBAN non valido: controllalo', 'bad'); return; }
+    if (iban && !g('ssIbn').value.trim()) { toast('Scrivi l\'intestatario del conto', 'bad'); return; }
+    if (ship && shopPay({ ship }).ship === null) { toast('Costo di spedizione non valido', 'bad'); return; }
+    await saveCfg({ shop: { name: g('ssName').value.trim() || 'ELDRA', city: g('ssCity').value.trim(), tagline: g('ssTag').value.trim(), by: g('ssBy').value.trim(), wa: g('ssWa').value.trim(),
+      pp, iban, ibn: g('ssIbn').value.trim(), pick: g('ssPick').checked, ship } });
+    if (!repo && !token) { sh.close(); toast('Impostazioni salvate', 'ok'); renderAltro(); return; }
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('Scrivi il repository come utente/nome', 'bad'); return; }
     if (!token) { toast('Incolla il token GitHub', 'bad'); return; }
     const b = g('ssOk'); b.disabled = true; b.textContent = 'Verifico il collegamento…';
@@ -186,3 +200,60 @@ $('#pubNow').addEventListener('click', async () => {
   catch (e) { toast(esc(e.message), 'bad'); }
 });
 $('#pubOpen').addEventListener('click', () => { window.open('negozio.html', '_blank'); });
+
+/* ---------- ordini dal negozio online ----------
+   Il cliente manda l'ordine su WhatsApp con un link (#ordine=…): aperto qui, scala le quantità dal magazzino.
+   Si registra solo con la conferma del proprietario, e una volta sola per ordine. */
+const PAY_LABEL = { pp: 'PayPal', bb: 'Bonifico', rt: 'Al ritiro' };
+function readOrder(code) {
+  try {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (!d || typeof d.c !== 'string' || !/^[A-Z0-9-]{4,16}$/.test(d.c) || !Array.isArray(d.i) || !d.i.length || d.i.length > 60) return null;
+    d.i = d.i.filter((r) => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string')
+      .map(([pid, vid, q, pr]) => ({ pid, vid, q: Math.max(1, Math.min(99, Math.trunc(+q) || 1)), pr: Number.isFinite(+pr) ? +pr : 0 }));
+    return d.i.length ? d : null;
+  } catch { return null; }
+}
+function openOrder(code) {
+  const d = readOrder(code);
+  if (!d) { toast('Il link dell\'ordine non è valido o è incompleto', 'bad'); return; }
+  const sale = 'web-' + d.c;
+  const done = [...S.moves.values()].find((m) => m.sale === sale && !m.u);
+  const lines = d.i.map((r) => { const p = S.products.get(r.pid), v = p?.variants.find((x) => x.id === r.vid); return { ...r, p, v }; });
+  const ok = lines.filter((l) => l.p && l.v), miss = lines.length - ok.length;
+  const short = ok.filter((l) => l.v.qty < l.q);
+  const tot = ok.reduce((s, l) => s + l.v.price * l.q, 0), told = lines.reduce((s, l) => s + l.pr * l.q, 0);
+  const ship = Number.isFinite(+d.s) && +d.s > 0 ? +d.s : 0;
+  const pay = PAY_LABEL[d.m] || 'Altro';
+  const sh = sheet(`<div class="shead"><h2>Ordine ${esc(d.c)}</h2>${xBtn}</div><div class="stack">
+    <p class="muted small">Dal negozio online · pagamento: <b>${esc(pay)}</b> · ${d.d === 's' ? 'spedizione' : 'ritiro in negozio'}</p>
+    <div class="list">${lines.map((l) => `<div class="mv"><div class="grow"><div class="t">${l.p && l.v ? esc(fullName(l.p, l.v)) : '<i>Prodotto non più in magazzino</i>'}</div>
+      <div class="tiny muted">${l.q} × ${money(l.v ? l.v.price : l.pr)}${l.v ? ` · ne hai ${num(l.v.qty)}` : ''}</div></div>${l.v ? stockPill(l.v) : ''}</div>`).join('')}</div>
+    <div class="row"><span class="grow">Totale${ship ? ` (+ ${money(ship)} spedizione)` : ''}</span><b class="num">${money(tot + ship)}</b></div>
+    ${Math.abs(told - tot) > 0.009 ? `<p class="small" style="color:var(--bad)">Il cliente ha visto ${money(told + ship)}: i prezzi sono cambiati nel frattempo. Controlla l'importo ricevuto.</p>` : ''}
+    ${miss ? `<p class="small" style="color:var(--bad)">${miss === 1 ? 'Un prodotto non c\'è più' : miss + ' prodotti non ci sono più'} nel magazzino: ${miss === 1 ? 'non verrà scalato' : 'non verranno scalati'}.</p>` : ''}
+    ${short.length && !S.cfg.neg ? `<p class="small" style="color:var(--bad)">Quantità insufficiente per: ${short.map((l) => esc(fullName(l.p, l.v))).join(', ')}.</p>` : ''}
+    ${done ? `<p class="small">✓ Già registrato il ${esc(new Date(done.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}.</p>`
+      : `<p class="tiny muted">${d.m === 'rt' ? 'Registra la vendita quando il cliente ritira e paga.' : `Registra la vendita quando hai ricevuto il pagamento (${esc(pay)}).`}</p>
+    <button class="btn primary xl" id="oOk" type="button" ${!ok.length || (short.length && !S.cfg.neg) ? 'disabled' : ''}>Registra la vendita</button>`}</div>`);
+  const b = sh.el.querySelector('#oOk');
+  b && (b.onclick = () => {
+    try {
+      for (const l of ok) { const r = stockOp(l.pid, l.vid, 'sale', l.q, { pay: pay + ' online', sale, note: `Negozio online · ${d.c}` }); if (r) UI.session.unshift(r.m.id); }
+    } catch (e) { toast(esc(e.message), 'bad'); return; }
+    sh.close(); feedback('add'); toast(`Ordine ${esc(d.c)} registrato · <b>${money(tot)}</b>`, 'ok');
+    renderSession?.();
+  });
+}
+$('#pubOrder').addEventListener('click', () => {
+  const sh = sheet(`<div class="shead"><h2>Registra un ordine</h2>${xBtn}</div><div class="stack">
+    <p class="muted small">Copia il messaggio dell'ordine che il cliente ti ha mandato su WhatsApp e incollalo qui (basta il link che c'è in fondo).</p>
+    <label class="field"><span>Messaggio dell'ordine</span><textarea id="oTxt" rows="5" placeholder="Incolla qui"></textarea></label>
+    <button class="btn primary xl" id="oGo" type="button">Apri l'ordine</button></div>`);
+  sh.el.querySelector('#oGo').onclick = () => {
+    const m = /#ordine=([\w-]+)/.exec(sh.el.querySelector('#oTxt').value);
+    if (!m) { toast('Non trovo il link dell\'ordine nel testo', 'bad'); return; }
+    sh.close(); openOrder(m[1]);
+  };
+});
