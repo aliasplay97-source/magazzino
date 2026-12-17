@@ -125,24 +125,23 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .ownernote a{color:#1c1915;font-weight:800}
 @media (max-width:370px){.live svg{display:none}.live{padding:0 10px;gap:6px}.brandpill{padding:0 13px}.brandpill .bc{display:none}}
 
-/* cassa: consegna e pagamento */
-.fld{display:block;margin:0 0 12px}
-.fld span{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin:0 0 6px}
-.fld input{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:0 14px;font:inherit;font-size:16px;color:var(--ink)}
-.fld input:focus{outline:none;border-color:var(--gold)}
-.sumr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:var(--ink2);padding:4px 0}
-.sumr b{color:var(--ink);font-size:17px}
+/* cassa */
 .fine{font-size:12px;color:var(--ink3);text-align:center;margin:12px 4px 0;line-height:1.45}
-.pstep{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;margin:16px 0 10px}
-.pstep i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--dark);color:#fff;display:grid;place-items:center;font-size:12.5px;flex:none}
-.btn.pp{background:#ffc439;border-color:#ffc439;color:#11274d}
-.bank{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
-.bk{display:flex;align-items:center;gap:10px;padding:10px 12px}
-.bk+.bk{border-top:1px solid var(--line)}
-.bk .grow{flex:1;min-width:0}
-.bk span{display:block;font-size:11.5px;color:var(--ink3);font-weight:600}
-.bk b{display:block;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.bk button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;flex:none}
-.bk button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8}
 .thx{background:#eef6ef;border-radius:14px;padding:14px 15px;font-size:14px;line-height:1.5;margin:0 0 14px;color:#24412c}
 .thx b:first-child{display:block;font-size:16px;margin-bottom:2px}
+
+/* proprietario: clienti e carrelli */
+.ib.own{background:var(--dark);border-color:var(--dark);color:#fff}
+.ib.own b{background:var(--gold);border-color:var(--dark)}
+.ib[hidden]{display:none}
+.ctot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.ctot div{background:#f6f1e7;border-radius:12px;padding:10px 11px}
+.ctot span{display:block;font-size:11.5px;color:var(--ink2);font-weight:600;line-height:1.25}
+.ctot b{display:block;font-size:18px;margin-top:3px;font-variant-numeric:tabular-nums}
+.cust{border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin:0 0 10px;background:#fff}
+.ch{display:flex;align-items:center;gap:8px;font-size:14px}
+.ch i{width:12px;height:12px;border-radius:50%;flex:none}
+.ch span{color:var(--ink3);font-size:12.5px}
+.ch em{margin-left:auto;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.cl{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2);padding:6px 0 0 20px}
+@media (max-width:420px){.bar:has(#cartsBtn:not([hidden])) .brandpill .bc{display:none}.bar:has(#cartsBtn:not([hidden])) .brandpill{padding:0 14px}.bar:has(#cartsBtn:not([hidden])) .ib{width:42px;height:42px}.bar:has(#cartsBtn:not([hidden])){gap:6px}}

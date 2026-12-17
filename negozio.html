@@ -10,7 +10,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/shop.css?v=1.4.0">
+<link rel="stylesheet" href="css/shop.css?v=1.5.0">
 </head>
 <body>
 <canvas id="cv" aria-label="Il negozio: tocca il pavimento per camminare, tocca uno scaffale per vedere i prodotti"></canvas>
@@ -19,6 +19,7 @@
   <button class="brandpill" id="exitBtn" type="button" aria-label="Esci dal negozio"><span class="bw" data-sign="name">ELDRA</span><span class="bc" data-sign="city">Milano</span></button>
   <div class="sp"></div>
   <button class="live" id="live" type="button" hidden><i></i><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.2c2.6-.3 4.6 1.3 5 4.8"/></svg><span id="liveN">1</span></button>
+  <button class="ib own" id="cartsBtn" type="button" aria-label="Clienti e carrelli (solo per te)" hidden><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg><b id="cartsN" hidden>0</b></button>
   <button class="ib" id="listBtn" type="button" aria-label="Tutti i prodotti"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
   <button class="ib" id="cartBtn" type="button" aria-label="Cestino"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><b id="cartN" hidden>0</b></button>
 </header>
@@ -47,8 +48,8 @@
 <section class="panel" id="panel" hidden role="dialog" aria-modal="true"><div class="grab"></div><div id="pbody"></div></section>
 <div class="toast" id="toast" hidden></div>
 
-<script src="js/zones.js?v=1.4.0"></script>
-<script src="js/live.js?v=1.4.0"></script>
-<script src="js/shop.js?v=1.4.0"></script>
+<script src="js/zones.js?v=1.5.0"></script>
+<script src="js/live.js?v=1.5.0"></script>
+<script src="js/shop.js?v=1.5.0"></script>
 </body>
 </html>

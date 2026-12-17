@@ -205,7 +205,7 @@ async function renderAltro() {
   $('#sSave').value = S.cfg.save || 'auto'; $('#sTheme').value = S.cfg.theme || '';
   $('#sNeg').checked = !!S.cfg.neg; $('#sSound').checked = S.cfg.sound !== false; $('#sVibe').checked = S.cfg.vibe !== false;
   $('#authUser').textContent = S.cfg.auth?.user || '—';
-  renderPubState();
+  renderPubState(); renderSfState();
   const pin = !!S.cfg.pin?.hash;
   $('#pinState').textContent = pin ? 'Attivo: l\'app chiede il PIN per aprirsi' : 'Non attivo: chiunque prenda il telefono può aprire l\'app';
   $('#pinBtn').textContent = pin ? 'Cambia' : 'Imposta PIN';

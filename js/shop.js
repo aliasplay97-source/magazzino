@@ -401,7 +401,7 @@ function draw() {
   // arredi e persone in ordine di profondità
   const list = F.map((o) => ({ y: o.Y + o.H, o }));
   list.push({ y: clerk.y, p: clerk });
-  for (const p of others.values()) list.push({ y: p.y, p, label: p.till ? 'Alla cassa' : '' });
+  for (const [id, p] of others) { const c = OWNER ? carts.get(id) : null; list.push({ y: p.y, p, label: c?.length ? `${p.till ? 'Cassa · ' : ''}${money(cartTot(c))}` : (p.till ? 'Alla cassa' : '') }); }
   if (inside) list.push({ y: me.y, p: me, label: me.name });
   list.sort((a, b) => a.y - b.y);
   for (const e of list) {
@@ -550,7 +550,12 @@ Live.on({
     if (!d.moving && Math.hypot(p.tx - p.x, p.ty - p.y) < 1) p.dir = d.dir;
     dirty = true;
   },
-  leave(id) { others.delete(id); dirty = true; },
+  leave(id) { others.delete(id); if (carts.delete(id)) cartsChanged(); else if (cartsOpen && panelOpen) cartsChanged(); dirty = true; },
+  async cart(id, d) {
+    if (!OWNER?.key) return;
+    if (!d) { carts.delete(id); cartsChanged(); return; }
+    try { const rows = await readCart(d); if (rows) { carts.set(id, rows); cartsChanged(); } } catch { /* non cifrato per me */ }
+  },
   status({ online, count }) {
     const el = $('#live'); if (!el) return;
     el.hidden = !online || !inside;
@@ -559,8 +564,8 @@ Live.on({
   },
 });
 $('#live')?.addEventListener('click', () => { const n = Live.count; toast(n ? `${n === 1 ? 'C\'è un\'altra persona' : `Ci sono altre ${n} persone`} nel negozio adesso` : 'Per ora sei solo tu nel negozio'); });
-function liveJoin() { if (inside && !document.hidden) { liveSent = performance.now(); Live.join(liveState()); } }
-function liveLeave() { Live.leave(); others.clear(); $('#live').hidden = true; dirty = true; }
+function liveJoin() { if (inside && !document.hidden) { liveSent = performance.now(); Live.join(liveState()); pushCart(); ownerWatch(); } }
+function liveLeave() { Live.leave(); others.clear(); carts.clear(); renderOwnerBtn(); $('#live').hidden = true; dirty = true; }
 function nearCassa() {
   const d = Math.hypot(me.x - 4 * T, me.y - 5.5 * T);
   if (d < 1.6 * T && (!bubble || performance.now() > bubble.until + 20000)) bubble = { p: clerk, text: cart.length ? 'Ciao! Ti preparo il conto?' : `Ciao! Benvenuto da ${CAT.shop?.name || 'ELDRA'}`, until: performance.now() + 3500 };
@@ -599,14 +604,14 @@ function nearestZone() {
 /* ---------- pannelli ---------- */
 let panelOpen = false;
 function openPanel(html) {
-  $('#pbody').innerHTML = html; $('#pbody').scrollTop = 0;
+  cartsOpen = false; $('#pbody').innerHTML = html; $('#pbody').scrollTop = 0;
   if (!panelOpen) { panelOpen = true; history.pushState({ p: 1 }, ''); }
   $('#panel').hidden = false; $('#scrim').hidden = false; $('#ownerNote').hidden = true;
   $('#pbody').querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => closePanel(); });
 }
 function closePanel(fromPop) {
   if (!panelOpen) return;
-  panelOpen = false; $('#panel').hidden = true; $('#scrim').hidden = true; renderOwnerNote();
+  panelOpen = false; cartsOpen = false; $('#panel').hidden = true; $('#scrim').hidden = true; renderOwnerNote();
   if (atTill) { atTill = false; Live.move(liveState()); }
   if (!fromPop) history.back();
 }
@@ -655,6 +660,7 @@ function openItem(id, back) {
 /* ---------- cestino e cassa ---------- */
 function saveCart() {
   try { localStorage.setItem('eldra_cart', JSON.stringify(cart)); } catch { /* */ }
+  pushCart();
   const n = cart.reduce((s, r) => s + r.q, 0); $('#cartN').hidden = !n; $('#cartN').textContent = n;
 }
 function cartRows() { return cart.map((r) => { const it = ITEM.get(r.pid), v = it?.v.find((x) => x.id === r.vid); return it && v ? { r, it, v } : null; }).filter(Boolean); }
@@ -681,107 +687,140 @@ function openCart() {
   bindQty(openCart);
   $('#toCassa') && ($('#toCassa').onclick = () => { closePanel(); goTo(F.find((o) => o.zone === 'cassa'), openCheckout); });
 }
-/* ---------- cassa: conto, consegna, pagamento ---------- */
-let PAY = shopPay(null);
-const PAY_NAME = { pp: 'PayPal o carta', bb: 'Bonifico', rt: 'Al ritiro in negozio', ac: 'Da concordare' };
-const ck = { d: 'r', m: '', name: '', addr: '', city: '' }; // scelte del cliente alla cassa (solo finché la scheda è aperta)
-try { Object.assign(ck, JSON.parse(sessionStorage.getItem('eldra_ck') || '{}')); } catch { /* */ }
-let order = null; try { order = JSON.parse(localStorage.getItem('eldra_order') || 'null'); if (!order?.c || Date.now() - order.at > 2 * 864e5) order = null; } catch { order = null; }
-const saveOrder = () => { try { if (order) localStorage.setItem('eldra_order', JSON.stringify(order)); else localStorage.removeItem('eldra_order'); } catch { /* */ } };
+/* ---------- cassa ----------
+   Si paga solo con Shopify collegato: il negozio crea il carrello su Shopify e porta il cliente al suo checkout.
+   Finché non è collegato si può solo prenotare su WhatsApp e pagare in negozio. */
+const SF_API = '2026-04';
 const waNum = () => (CAT.shop?.wa || '').replace(/\D/g, '');
-const fmt2 = (n) => (Math.round(n * 100) / 100).toFixed(2);
-function methods() {
-  const m = [];
-  if (PAY.pp) m.push('pp'); if (PAY.iban && PAY.ibn) m.push('bb'); if (PAY.pick && ck.d === 'r') m.push('rt');
-  return m.length ? m : ['ac'];
+const gidOk = (s) => typeof s === 'string' && /^gid:\/\/shopify\/ProductVariant\/\d{1,20}$/.test(s);
+function sfReady() { const sf = CAT.shop?.sf; return !!(sf && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(sf.d) && /^[\w-]{20,100}$/.test(sf.k)); }
+async function sfCall(query, variables) {
+  const { d, k } = CAT.shop.sf;
+  const r = await fetch(`https://${d}/api/${SF_API}/graphql.json`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Shopify-Storefront-Access-Token': k }, body: JSON.stringify({ query, variables }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.errors) throw new Error(j.errors?.[0]?.message || 'Shopify ' + r.status);
+  return j.data;
 }
-function openCheckout() {
-  if (order) { showOrder(); } else {
-    const rows = cartRows(), wa = waNum();
-    openPanel(`${head('Cassa', rows.length ? 'Il tuo conto' : 'Benvenuto!')}${cartHtml(true)}
-      ${rows.length ? (wa ? '<button class="btn dark" id="toPay" type="button">Procedi all\'ordine</button><button class="btn" id="empty" type="button">Svuota il cestino</button>'
-        : '<div class="note">Mostra questo conto in negozio: te lo teniamo da parte.</div><button class="btn" id="empty" type="button">Svuota il cestino</button>')
-        : '<div class="note">Scegli i prodotti dagli scaffali: quando hai finito torna qui alla cassa.</div>'}`);
-    bindQty(openCheckout);
-    $('#empty') && ($('#empty').onclick = () => { cart = []; saveCart(); openCheckout(); });
-    $('#toPay') && ($('#toPay').onclick = openDetails);
-    bubble = { p: clerk, text: rows.length ? 'Ecco il tuo conto!' : 'Ciao! Fai pure un giro', until: performance.now() + 3000 };
+// pagamento in corso: al ritorno da Shopify controllo se il carrello è stato pagato (dopo il pagamento Shopify non lo restituisce più)
+let paying = null; try { paying = JSON.parse(localStorage.getItem('eldra_pay') || 'null'); if (!paying?.id || Date.now() - paying.at > 864e5) paying = null; } catch { paying = null; }
+const savePaying = () => { try { if (paying) localStorage.setItem('eldra_pay', JSON.stringify(paying)); else localStorage.removeItem('eldra_pay'); } catch { /* */ } };
+async function checkPaid() {
+  if (!paying || !sfReady()) return false;
+  try {
+    const d = await sfCall('query($id:ID!){cart(id:$id){id}}', { id: paying.id });
+    if (d.cart) return false;
+    const done = paying; paying = null; savePaying();
+    cart = cart.filter((r) => !done.items.some(([pid, vid]) => pid === r.pid && vid === r.vid)); saveCart();
+    openPanel(`${head('Cassa', 'Grazie!')}<div class="thx"><b>Pagamento ricevuto</b>Il tuo ordine è arrivato al negozio: trovi la conferma nella mail di Shopify.</div><button class="btn dark" data-x type="button">Torna al negozio</button>`);
+    bubble = { p: clerk, text: 'Grazie e a presto!', until: performance.now() + 4000 };
+    return true;
+  } catch { return false; }
+}
+async function payShopify(btn) {
+  const rows = cartRows();
+  btn.disabled = true; btn.textContent = 'Apro il pagamento…';
+  try {
+    const d = await sfCall('mutation($l:[CartLineInput!]!){cartCreate(input:{lines:$l}){cart{id checkoutUrl} userErrors{message}}}', { l: rows.map(({ r, v }) => ({ merchandiseId: v.s, quantity: r.q })) });
+    const c = d.cartCreate?.cart;
+    if (!c?.checkoutUrl || !/^https:\/\//.test(c.checkoutUrl)) throw new Error(d.cartCreate?.userErrors?.[0]?.message || 'nessun checkout');
+    paying = { id: c.id, at: Date.now(), items: rows.map(({ r }) => [r.pid, r.vid]) }; savePaying();
+    location.href = c.checkoutUrl;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Riprova a pagare';
+    toast(/disponibil|stock|sold/i.test(e.message) ? 'Un prodotto non è più disponibile: controlla il cestino' : 'Il pagamento non si apre: riprova tra poco');
   }
+}
+async function openCheckout() {
   if (!atTill) { atTill = true; Live.move(liveState()); }
+  if (await checkPaid()) return;
+  const rows = cartRows(), wa = waNum(), total = rows.reduce((s, x) => s + x.v.p * x.r.q, 0);
+  const sf = sfReady(), unpaid = rows.filter((x) => !gidOk(x.v.s));
+  let act = '';
+  if (rows.length) {
+    if (sf && !unpaid.length) act = `<button class="btn dark" id="sfPay" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Paga ${money(total)}</button>
+      <p class="fine">Pagamento sicuro con Shopify: carta, Apple Pay, Google Pay.</p>${paying ? '<p class="fine">Hai già pagato? Dopo il pagamento il cestino si svuota da solo quando torni qui.</p>' : ''}`;
+    else act = `<div class="note">${sf ? `Questi prodotti non si possono ancora pagare online: <b>${esc(unpaid.map((x) => x.it.t).join(', '))}</b>. Toglili dal cestino per pagare il resto${wa ? ', oppure prenota tutto su WhatsApp' : ''}.` : `Il pagamento online non è ancora attivo.${wa ? ' Puoi prenotare su WhatsApp e pagare in negozio.' : ' Mostra questo conto in negozio: te lo teniamo da parte.'}`}</div>
+      ${wa ? `<a class="btn wa" id="waRes" href="https://wa.me/${wa}?text=${encodeURIComponent(reserveMsg(rows, total))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19Z"/></svg>Prenota su WhatsApp</a>` : ''}`;
+    act += '<button class="btn" id="empty" type="button">Svuota il cestino</button>';
+  } else act = '<div class="note">Scegli i prodotti dagli scaffali: quando hai finito torna qui alla cassa.</div>';
+  openPanel(`${head('Cassa', rows.length ? 'Il tuo conto' : 'Benvenuto!')}${cartHtml(true)}${act}`);
+  bindQty(openCheckout);
+  $('#empty') && ($('#empty').onclick = () => { cart = []; saveCart(); openCheckout(); });
+  $('#sfPay') && ($('#sfPay').onclick = () => payShopify($('#sfPay')));
+  bubble = { p: clerk, text: rows.length ? 'Ecco il tuo conto!' : 'Ciao! Fai pure un giro', until: performance.now() + 3000 };
 }
-function openDetails() {
-  const rows = cartRows(); if (!rows.length) { openCheckout(); return; }
-  const ms = methods(); if (!ms.includes(ck.m)) ck.m = ms[0];
-  const sub = rows.reduce((s, x) => s + x.v.p * x.r.q, 0), ship = ck.d === 's' ? PAY.ship || 0 : 0;
-  const chip = (k, v, lab) => `<button class="chip" type="button" data-${k}="${v}" aria-pressed="${ck[k] === v}">${esc(lab)}</button>`;
-  openPanel(`<button class="back" id="bk" type="button">${BACK_SVG}Il conto</button>${head('Cassa', 'Consegna e pagamento')}
-    <div class="olab">Consegna</div><div class="chips">${chip('d', 'r', 'Ritiro in negozio')}${PAY.ship !== null ? chip('d', 's', `Spedizione · ${PAY.ship ? money(PAY.ship) : 'gratis'}`) : ''}</div>
-    <label class="fld"><span>Nome e cognome</span><input id="cName" autocomplete="name" value="${esc(ck.name)}"></label>
-    ${ck.d === 's' ? `<label class="fld"><span>Indirizzo</span><input id="cAddr" autocomplete="street-address" value="${esc(ck.addr)}" placeholder="Via e numero civico"></label>
-      <label class="fld"><span>CAP e città</span><input id="cCity" autocomplete="address-level2" value="${esc(ck.city)}" placeholder="Es. 20121 Milano"></label>` : ''}
-    <div class="olab">Pagamento</div><div class="chips">${ms.map((m) => chip('m', m, PAY_NAME[m])).join('')}</div>
-    ${ck.m === 'ac' ? '<div class="note">Ti diciamo noi come pagare quando riceviamo l\'ordine su WhatsApp.</div>' : ''}
-    <div class="sumr"><span>Prodotti</span><span>${money(sub)}</span></div>${ck.d === 's' ? `<div class="sumr"><span>Spedizione</span><span>${ship ? money(ship) : 'gratis'}</span></div>` : ''}
-    <div class="tot"><span>Totale</span><b>${money(sub + ship)}</b></div>
-    <button class="btn dark" id="cOk" type="button">Conferma l'ordine</button>
-    <p class="fine">Nome e indirizzo arrivano solo al negozio, nel messaggio WhatsApp: non restano salvati da nessuna parte.</p>`);
-  const keep = () => { ck.name = $('#cName').value.trim(); if ($('#cAddr')) { ck.addr = $('#cAddr').value.trim(); ck.city = $('#cCity').value.trim(); } try { sessionStorage.setItem('eldra_ck', JSON.stringify(ck)); } catch { /* */ } };
-  $('#bk').onclick = () => { keep(); openCheckout(); };
-  $('#pbody').querySelectorAll('[data-d],[data-m]').forEach((b) => { b.onclick = () => { keep(); if (b.dataset.d) ck.d = b.dataset.d; else ck.m = b.dataset.m; openDetails(); }; });
-  $('#cOk').onclick = () => {
-    keep();
-    if (ck.name.length < 2) { toast('Scrivi il tuo nome'); $('#cName').focus(); return; }
-    if (ck.d === 's' && (ck.addr.length < 4 || ck.city.length < 3)) { toast('Scrivi l\'indirizzo per la spedizione'); return; }
-    const pre = (CAT.shop?.name || '').replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase() || 'ORD';
-    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = crypto.getRandomValues(new Uint8Array(5));
-    order = { c: `${pre}-${[...rnd].map((x) => AB[x % AB.length]).join('')}`, at: Date.now(), m: ck.m, d: ck.d, ship, sub, tot: sub + ship,
-      name: ck.name, addr: ck.d === 's' ? `${ck.addr}, ${ck.city}` : '',
-      items: rows.map(({ r, it, v }) => ({ pid: it.id, vid: v.id, q: r.q, p: v.p, t: it.t + (vLab(it, v) ? ` (${vLab(it, v)})` : '') })) };
-    saveOrder(); showOrder();
-  };
+// prenotazione su WhatsApp: con un codice e il link per registrarla nel gestionale
+function reserveMsg(rows, total) {
+  const pre = (CAT.shop?.name || '').replace(/[^a-z]/gi, '').slice(0, 3).toUpperCase() || 'ORD';
+  const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = `${pre}-${[...crypto.getRandomValues(new Uint8Array(5))].map((x) => AB[x % AB.length]).join('')}`;
+  const link = new URL('index.html', location.href).href + '#ordine=' + b64u(JSON.stringify({ c, m: 'rt', d: 'r', i: rows.map(({ r, it, v }) => [it.id, v.id, r.q, v.p]) }));
+  return `Ciao! Vorrei prenotare da ${CAT.shop?.name || 'ELDRA'} (ordine ${c}):\n` + rows.map(({ r, it, v }) => `• ${r.q} × ${it.t}${vLab(it, v) ? ' (' + vLab(it, v) + ')' : ''} – ${money(v.p * r.q)}`).join('\n')
+    + `\nTotale: ${money(total)}\nPago al ritiro in negozio.\n\nPer il negozio, registra l'ordine qui:\n${link}`;
 }
-function orderMsg(o) {
-  const link = new URL('index.html', location.href).href + '#ordine=' + b64u(JSON.stringify({ c: o.c, m: o.m, d: o.d, s: o.ship, i: o.items.map((x) => [x.pid, x.vid, x.q, x.p]) }));
-  return `Ciao! Nuovo ordine ${o.c} dal negozio online di ${CAT.shop?.name || 'ELDRA'}\n`
-    + o.items.map((x) => `• ${x.q} × ${x.t} – ${money(x.p * x.q)}`).join('\n')
-    + (o.d === 's' ? `\nSpedizione: ${o.ship ? money(o.ship) : 'gratis'}` : '') + `\nTotale: ${money(o.tot)}`
-    + `\nPagamento: ${PAY_NAME[o.m] || ''}${o.m === 'pp' ? ' (paypal.me)' : ''}`
-    + `\nConsegna: ${o.d === 's' ? 'spedizione a ' + o.name + ', ' + o.addr : 'ritiro in negozio'}\nNome: ${o.name}`
-    + `\n\nPer il negozio, registra l'ordine qui:\n${link}`;
+const b64 = (u8) => { let s = ''; for (const x of u8) s += String.fromCharCode(x); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function b64u(s) { return b64(new TextEncoder().encode(s)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+/* ---------- cestini dei clienti, visibili solo al proprietario ----------
+   Il cliente cifra il cestino con la chiave pubblica del proprietario (nel catalogo): solo il suo telefono lo legge. */
+let encK = null, cartT = 0;
+async function cartKey() {
+  const ok = CAT.shop?.ok; if (!ok?.x || !ok?.y || !crypto?.subtle) return null;
+  if (encK?.x === ok.x) return encK;
+  const owner = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: ok.x, y: ok.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'ECDH', public: owner }, eph.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  encK = { x: ok.x, key, e: b64(new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey))) };
+  return encK;
 }
-function b64u(s) { return btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-const COPY_SVG = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';
-function showOrder() {
-  const o = order, wa = waNum(), amt = fmt2(o.tot), cur = CAT.cur || 'EUR';
-  const waHref = `https://wa.me/${wa}?text=${encodeURIComponent(orderMsg(o))}`;
-  const row = (lab, val, copy) => `<div class="bk"><div class="grow"><span>${esc(lab)}</span><b>${esc(val)}</b></div>${copy ? `<button type="button" data-copy="${esc(copy)}" aria-label="Copia ${esc(lab)}">${COPY_SVG}</button>` : ''}</div>`;
-  let pay = '';
-  if (o.m === 'pp' && PAY.pp) pay = `<div class="pstep"><i>1</i>Paga con PayPal o con la carta: l'importo è già scritto.</div>
-    <a class="btn pp" href="https://paypal.me/${encodeURIComponent(PAY.pp)}/${amt}${cur}" target="_blank" rel="noopener">Paga ${money(o.tot)} con PayPal</a>
-    <div class="pstep"><i>2</i>Poi manda l'ordine al negozio:</div>`;
-  else if (o.m === 'bb' && PAY.iban) pay = `<div class="pstep"><i>1</i>Fai il bonifico con questi dati:</div>
-    <div class="bank">${row('Intestatario', PAY.ibn, PAY.ibn)}${row('IBAN', PAY.iban.replace(/(.{4})/g, '$1 ').trim(), PAY.iban)}${row('Importo', money(o.tot), amt.replace('.', ','))}${row('Causale', 'Ordine ' + o.c, 'Ordine ' + o.c)}</div>
-    <div class="pstep"><i>2</i>Poi manda l'ordine al negozio:</div>`;
-  else if (o.m === 'rt') pay = `<div class="note">Paghi quando passi a ritirare in negozio. Manda l'ordine così te lo teniamo da parte.</div>`;
-  openPanel(`${head('Ordine ' + o.c, 'Quasi fatto!')}
-    <div class="sumr"><span>${o.items.reduce((s, x) => s + x.q, 0)} ${o.items.length === 1 && o.items[0].q === 1 ? 'prodotto' : 'prodotti'} · ${o.d === 's' ? 'spedizione' : 'ritiro in negozio'}</span><b>${money(o.tot)}</b></div>
-    ${pay}
-    <a class="btn wa" id="send" href="${esc(waHref)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19Z"/></svg>Manda l'ordine su WhatsApp</a>
-    <button class="btn" id="undo" type="button">Annulla l'ordine</button>`);
-  $('#pbody').querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiato'); } catch { toast(b.dataset.copy); } }; });
-  $('#undo').onclick = () => { order = null; saveOrder(); openCheckout(); };
-  $('#send').addEventListener('click', () => { setTimeout(() => thanks(o, waHref), 600); });
+function pushCart() { clearTimeout(cartT); cartT = setTimeout(sendCartNow, 250); }
+async function sendCartNow() {
+  if (!inside || OWNER) return;
+  try {
+    const k = await cartKey(); if (!k) return;
+    if (!cart.length) { Live.cart(null); return; }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, new TextEncoder().encode(JSON.stringify(cart.slice(0, 40).map((r) => [r.pid, r.vid, r.q]))));
+    Live.cart({ e: k.e, iv: b64(iv), d: b64(new Uint8Array(ct)) });
+  } catch { /* */ }
 }
-function thanks(o, waHref) {
-  // gli articoli ordinati escono dal cestino
-  cart = cart.filter((r) => !o.items.some((x) => x.pid === r.pid && x.vid === r.vid)); saveCart();
-  order = null; saveOrder();
-  openPanel(`${head('Ordine ' + o.c, 'Grazie!')}
-    <div class="thx"><b>Ordine inviato</b>Ti rispondiamo su WhatsApp${o.d === 's' ? ' per la spedizione' : ' quando è pronto da ritirare'}.${o.m === 'bb' ? ' Ricorda di fare il bonifico con la causale <b>Ordine ' + esc(o.c) + '</b>.' : ''}</div>
-    <button class="btn dark" data-x type="button">Torna al negozio</button>
-    <a class="btn" href="${esc(waHref)}" target="_blank" rel="noopener">Non si è aperto WhatsApp? Riprova</a>`);
-  bubble = { p: clerk, text: 'Grazie e a presto!', until: performance.now() + 4000 };
+const carts = new Map(); // id cliente -> [{ it, v, q }]
+let ownPriv = null; const peerK = new Map();
+async function readCart(d) {
+  if (typeof d.e !== 'string' || d.e.length > 120 || typeof d.iv !== 'string' || d.iv.length > 24 || typeof d.d !== 'string' || d.d.length > 5800) return null;
+  ownPriv ||= await crypto.subtle.importKey('jwk', OWNER.key, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
+  let k = peerK.get(d.e);
+  if (!k) {
+    if (peerK.size > 200) peerK.clear();
+    const pub = await crypto.subtle.importKey('raw', unb64(d.e), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    k = await crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, ownPriv, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); peerK.set(d.e, k);
+  }
+  const rows = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(d.iv) }, k, unb64(d.d))));
+  if (!Array.isArray(rows)) return null;
+  return rows.slice(0, 40).map(([pid, vid, q]) => { const it = ITEM.get(pid), v = it?.v.find((x) => x.id === vid); return it && v && Number.isInteger(q) && q > 0 && q < 100 ? { it, v, q } : null; }).filter(Boolean);
 }
+const cartTot = (rows) => rows.reduce((s, x) => s + x.v.p * x.q, 0);
+function ownerWatch() { if (OWNER?.key && inside) Live.watchCarts(); renderOwnerBtn(); }
+function renderOwnerBtn() {
+  const b = $('#cartsBtn'); if (!b) return;
+  b.hidden = !(OWNER && inside);
+  const n = [...carts.values()].filter((r) => r.length).length;
+  $('#cartsN').hidden = !n; $('#cartsN').textContent = n;
+}
+let cartsOpen = false;
+function openCarts() {
+  const list = [...others.entries()].map(([id, p], i) => ({ id, p, n: i + 1, rows: carts.get(id) || [] }));
+  const tot = list.reduce((s, x) => s + cartTot(x.rows), 0), full = list.filter((x) => x.rows.length);
+  openPanel(`${head('Solo per te', 'Clienti e carrelli')}
+    <div class="ctot"><div><span>Nel negozio</span><b>${list.length}</b></div><div><span>Con il cestino</span><b>${full.length}</b></div><div><span>Totale nei cestini</span><b>${money(tot)}</b></div></div>
+    ${list.length ? list.map((x) => `<div class="cust"><div class="ch"><i style="background:${esc(x.p.look[0])}"></i><b>Cliente ${x.n}</b><span>${x.p.till ? 'alla cassa' : 'tra gli scaffali'}</span><em>${x.rows.length ? money(cartTot(x.rows)) : 'cestino vuoto'}</em></div>
+      ${x.rows.map((r) => `<div class="cl"><span>${r.q} × ${esc(r.it.t)}${vLab(r.it, r.v) ? ' · ' + esc(vLab(r.it, r.v)) : ''}</span><span>${money(r.v.p * r.q)}</span></div>`).join('')}</div>`).join('')
+    : '<div class="empty">Al momento non c\'è nessun cliente nel negozio.</div>'}
+    <p class="fine">${OWNER && !OWNER.connected ? 'I clienti ti mandano il cestino solo quando il negozio online è collegato.' : 'Si aggiorna da solo. I cestini sono cifrati: li vedi solo tu, su questo telefono.'}</p>`);
+  cartsOpen = true;
+}
+let cartsT = 0;
+function cartsChanged() { renderOwnerBtn(); dirty = true; if (cartsOpen && panelOpen) { clearTimeout(cartsT); cartsT = setTimeout(() => { if (cartsOpen && panelOpen) { const y = $('#pbody').scrollTop; openCarts(); $('#pbody').scrollTop = y; } }, 300); } }
 
 let toastT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 1800); }
@@ -824,11 +863,11 @@ async function localCatalog() {
       if (!p.pub) continue;
       const vars = (p.variants || []).filter((v) => v.qty > 0); if (!vars.length) continue;
       items.push({ id: p.id, t: p.title, c: p.cat, z: zoneOf(p), img: await url(p.img), o: (p.options || []).slice(0, vars[0].opts?.length || 0),
-        v: await Promise.all(vars.map(async (v) => ({ id: v.id, o: v.opts || [], p: Math.round((+v.price || 0) * 100) / 100, img: await url(v.img) }))) });
+        v: await Promise.all(vars.map(async (v) => ({ id: v.id, o: v.opts || [], p: Math.round((+v.price || 0) * 100) / 100, img: await url(v.img), ...(cfg.sf?.map?.[v.id] ? { s: cfg.sf.map[v.id] } : {}) }))) });
     }
     const sh = cfg.shop || {};
-    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, ''), pay: shopPay(sh) }, items },
-      connected: !!cfg.gh?.token, total: [...prods.values()].filter((p) => p.pub).length };
+    return { cat: { app: 'negozio', v: 1, cur: cfg.cur || 'EUR', shop: { ...DEF_SHOP, ...Object.fromEntries(Object.entries(sh).filter(([, v]) => v !== '' && v != null)), wa: String(sh.wa || '').replace(/\D/g, ''), ...(cfg.sf?.d && cfg.sf?.k ? { sf: { d: cfg.sf.d, k: cfg.sf.k } } : {}), ...(cfg.ok?.pub ? { ok: cfg.ok.pub } : {}) }, items },
+      connected: !!cfg.gh?.token, key: cfg.ok?.priv || null, total: [...prods.values()].filter((p) => p.pub).length };
   } catch { return null; } finally { db.close(); }
 }
 let OWNER = null;
@@ -843,12 +882,12 @@ async function loadCatalog() {
   OWNER = await localCatalog();
   if (OWNER) CAT = OWNER.cat;
   catLoaded = true;
-  PAY = shopPay(CAT.shop?.pay);
   BYZ = {}; ITEM = new Map();
   for (const it of CAT.items) { if (!it?.v?.length) continue; const z = ZONE_BY_ID[it.z] ? it.z : zoneOf({ cat: it.c, title: it.t }); it.z = z; (BYZ[z] ||= []).push(it); ITEM.set(it.id, it); }
   // il cestino tiene solo ciò che è ancora disponibile
   cart = cart.filter((r) => ITEM.get(r.pid)?.v.some((v) => v.id === r.vid));
-  saveCart(); applySign(); renderWindow(); renderOwnerNote(); floorCache = null; dirty = true;
+  saveCart(); applySign(); renderWindow(); renderOwnerNote(); ownerWatch(); floorCache = null; dirty = true;
+  if (paying && inside && !panelOpen) checkPaid();
 }
 // vetrina della schermata d'ingresso: i prodotti dietro il vetro
 function renderWindow() {
@@ -891,6 +930,7 @@ $('#enterBtn').addEventListener('click', enterShop);
 $('#exitBtn').addEventListener('click', exitShop);
 $('#listBtn').addEventListener('click', openList);
 $('#cartBtn').addEventListener('click', openCart);
+$('#cartsBtn').addEventListener('click', openCarts);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { liveLeave(); return; }
   last = performance.now(); dirty = true; if (OWNER) loadCatalog(); liveJoin();

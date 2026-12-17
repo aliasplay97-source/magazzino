@@ -7,7 +7,7 @@
  */
 
 // impostazioni che restano solo su questo telefono: mai nei backup
-const LOCAL_CFG = ['lastBackup', 'pin', 'lockAfter', 'auth', 'gh', 'pubHash', 'pubAt', 'cfgV'];
+const LOCAL_CFG = ['lastBackup', 'pin', 'lockAfter', 'auth', 'gh', 'pubHash', 'pubAt', 'cfgV', 'ok'];
 const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'auto', theme: '', lastBackup: 0, pin: null, lockAfter: 0 };
 const S = {
   db: null,

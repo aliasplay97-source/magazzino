@@ -27,10 +27,11 @@ function buildCatalog() {
     if (!vars.length) continue; // esaurito: non si vede
     items.push({
       id: p.id, t: p.title, c: p.cat, z: zoneOf(p), img: pubImg(p.img), o: p.options.slice(0, vars[0].opts.length),
-      v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img) })),
+      v: vars.map((v) => ({ id: v.id, o: v.opts, p: Math.round(v.price * 100) / 100, img: pubImg(v.img), ...(Sf.ready() && Sf.cfg().map?.[v.id] ? { s: Sf.cfg().map[v.id] } : {}) })),
     });
   }
-  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''), pay: shopPay(S.cfg.shop) }, items };
+  return { app: 'negozio', v: 1, cur: S.cfg.cur || 'EUR', shop: { name: sign.name, city: sign.city, tagline: sign.tagline, by: sign.by, wa: sign.wa.replace(/\D/g, ''),
+    ...(Sf.ready() ? { sf: { d: Sf.cfg().d, k: Sf.cfg().k } } : {}), ...(S.cfg.ok?.pub ? { ok: S.cfg.ok.pub } : {}) }, items };
 }
 async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8(s)))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -58,6 +59,7 @@ async function publishNow({ force = false } = {}) {
   if (Pub.busy) { Pub.again = true; return 'busy'; }
   Pub.busy = true; Pub.err = ''; renderPubState();
   try {
+    await sfAutoMap();
     const cat = buildCatalog();
     const hash = await sha256hex(JSON.stringify(cat));
     if (!force && hash === S.cfg.pubHash) return 'same';
@@ -128,22 +130,14 @@ function renderPubState() {
 }
 
 function shopSetupSheet() {
-  const g0 = Pub.cfg(), sign = SHOP_SIGN(), s0 = S.cfg.shop || {}, pay0 = shopPay(s0);
+  const g0 = Pub.cfg(), sign = SHOP_SIGN();
   const sh = sheet(`<div class="shead"><h2>Negozio online</h2>${xBtn}</div><div class="stack">
     <div class="section-title">Insegna</div>
     <div class="two"><label class="field"><span>Nome</span><input id="ssName" value="${esc(sign.name)}"></label><label class="field"><span>Città</span><input id="ssCity" value="${esc(sign.city)}"></label></div>
     <label class="field"><span>Sottotitolo</span><input id="ssTag" value="${esc(sign.tagline)}"></label>
     <label class="field"><span>Firma</span><input id="ssBy" value="${esc(sign.by)}" placeholder="Facoltativa"></label>
     <label class="field"><span>WhatsApp per gli ordini</span><input id="ssWa" value="${esc(sign.wa)}" inputmode="tel" placeholder="Es. +39 333 1234567"></label>
-    <p class="tiny muted">Alla cassa del negozio online il cliente ti manda l'ordine su WhatsApp a questo numero.</p>
-    <div class="section-title">Pagamenti alla cassa</div>
-    <label class="field"><span>PayPal: il tuo nome di paypal.me</span><input id="ssPp" value="${esc(pay0.pp)}" placeholder="Es. eldramilano (vuoto = niente PayPal)" autocapitalize="off" spellcheck="false"></label>
-    <p class="tiny muted">Lo trovi nell'app PayPal → profilo → <b>paypal.me</b>. Il cliente paga con PayPal o con la carta e l'importo è già compilato.</p>
-    <label class="field"><span>Bonifico: intestatario</span><input id="ssIbn" value="${esc(s0.ibn || '')}" placeholder="Nome sul conto (vuoto = niente bonifico)"></label>
-    <label class="field"><span>IBAN</span><input id="ssIban" class="mono" value="${esc(s0.iban || '')}" placeholder="IT00 X000 0000 0000 0000 0000 000" autocapitalize="characters" spellcheck="false"></label>
-    <label class="toggle"><input type="checkbox" id="ssPick" ${pay0.pick ? 'checked' : ''}><span>Pagamento al ritiro in negozio</span></label>
-    <label class="field"><span>Spedizione (€)</span><input id="ssShip" value="${esc(s0.ship ?? '')}" inputmode="decimal" placeholder="Vuoto = solo ritiro in negozio"></label>
-    <p class="tiny muted">Scrivi il costo della spedizione (0 = gratis). Lascialo vuoto se i clienti ritirano solo in negozio. PayPal e IBAN li vedono i clienti alla cassa.</p>
+    <p class="tiny muted">Finché i pagamenti con Shopify non sono collegati, alla cassa il cliente può prenotare su WhatsApp a questo numero e pagare in negozio.</p>
     <div class="section-title">Collegamento</div>
     <label class="field"><span>Repository GitHub</span><input id="ssRepo" class="mono" value="${esc(g0.repo || Pub.defaultRepo())}" placeholder="utente/repository" autocapitalize="off" spellcheck="false"></label>
     ${pwField('ssTok', g0.token ? 'Token (già salvato: lascia vuoto per tenerlo)' : 'Token GitHub', 'off')}
@@ -165,13 +159,7 @@ function shopSetupSheet() {
   g('ssOk').onclick = async () => {
     const repo = g('ssRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
     const token = g('ssTok').value.trim() || g0.token || '';
-    const pp = ppUser(g('ssPp').value), iban = g('ssIban').value.replace(/\s+/g, '').toUpperCase(), ship = g('ssShip').value.trim().replace(',', '.');
-    if (pp && !shopPay({ pp }).pp) { toast('Il nome di paypal.me non è valido', 'bad'); return; }
-    if (iban && !ibanOk(iban)) { toast('IBAN non valido: controllalo', 'bad'); return; }
-    if (iban && !g('ssIbn').value.trim()) { toast('Scrivi l\'intestatario del conto', 'bad'); return; }
-    if (ship && shopPay({ ship }).ship === null) { toast('Costo di spedizione non valido', 'bad'); return; }
-    await saveCfg({ shop: { name: g('ssName').value.trim() || 'ELDRA', city: g('ssCity').value.trim(), tagline: g('ssTag').value.trim(), by: g('ssBy').value.trim(), wa: g('ssWa').value.trim(),
-      pp, iban, ibn: g('ssIbn').value.trim(), pick: g('ssPick').checked, ship } });
+    await saveCfg({ shop: { name: g('ssName').value.trim() || 'ELDRA', city: g('ssCity').value.trim(), tagline: g('ssTag').value.trim(), by: g('ssBy').value.trim(), wa: g('ssWa').value.trim() } });
     if (!repo && !token) { sh.close(); toast('Impostazioni salvate', 'ok'); renderAltro(); return; }
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('Scrivi il repository come utente/nome', 'bad'); return; }
     if (!token) { toast('Incolla il token GitHub', 'bad'); return; }
@@ -257,3 +245,105 @@ $('#pubOrder').addEventListener('click', () => {
     sh.close(); openOrder(m[1]);
   };
 });
+
+/* ---------- pagamenti con Shopify ----------
+   Il negozio online crea il carrello su Shopify (Storefront API, token pubblico) e manda il cliente al checkout di Shopify.
+   Qui si abbinano le varianti del magazzino a quelle di Shopify: per SKU, poi per handle + opzioni, poi per nome + opzioni. */
+const SF_API = '2026-04';
+const Sf = { cfg: () => S.cfg.sf || {}, ready: () => !!(S.cfg.sf?.d && S.cfg.sf?.k) };
+async function sfQuery(d, k, query, variables) {
+  let r;
+  try { r = await fetch(`https://${d}/api/${SF_API}/graphql.json`, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Shopify-Storefront-Access-Token': k }, body: JSON.stringify({ query, variables }) }); }
+  catch { throw new Error('Shopify non risponde: controlla il dominio e la connessione'); }
+  if (r.status === 401 || r.status === 403) throw new Error('Token Storefront non valido: controllalo');
+  if (r.status === 404) throw new Error('Negozio Shopify non trovato: controlla il dominio (es. tuonegozio.myshopify.com)');
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.errors) throw new Error('Shopify: ' + (j.errors?.[0]?.message || 'errore ' + r.status));
+  return j.data;
+}
+const sfK = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const sfOpts = (a) => a.map(sfK).filter((x) => x && x !== 'default title').join('|');
+async function sfMap(d, k) {
+  const all = []; let after = null;
+  for (let page = 0; page < 30; page++) {
+    const q = await sfQuery(d, k, 'query($a:String){products(first:100,after:$a){pageInfo{hasNextPage endCursor} nodes{title handle variants(first:100){nodes{id sku selectedOptions{value}}}}}}', { a: after });
+    for (const p of q.products.nodes) for (const v of p.variants.nodes) all.push({ id: v.id, sku: sfK(v.sku), h: p.handle, t: sfK(p.title), o: sfOpts(v.selectedOptions.map((o) => o.value)) });
+    if (!q.products.pageInfo.hasNextPage) break; after = q.products.pageInfo.endCursor;
+  }
+  const bySku = new Map(), byKey = new Map();
+  for (const v of all) { if (v.sku) bySku.set(v.sku, v.id); byKey.set(`h:${v.h}#${v.o}`, v.id); byKey.set(`t:${v.t}#${v.o}`, v.id); }
+  const map = {}, miss = [];
+  for (const p of S.products.values()) for (const v of p.variants) {
+    const o = sfOpts(v.opts);
+    const id = (v.sku && bySku.get(sfK(v.sku))) || (p.handle && byKey.get(`h:${p.handle}#${o}`)) || byKey.get(`t:${sfK(p.title)}#${o}`);
+    if (id) map[v.id] = id; else if (p.pub && v.qty > 0) miss.push(fullName(p, v));
+  }
+  return { map, miss, n: all.length };
+}
+// prima di pubblicare: abbina i prodotti nuovi messi in vendita (al massimo ogni 10 minuti)
+async function sfAutoMap() {
+  if (!Sf.ready()) return;
+  const c = Sf.cfg(); if (Date.now() - (c.at || 0) < 6e5) return;
+  const missing = [...S.products.values()].some((p) => p.pub && p.variants.some((v) => v.qty > 0 && !c.map?.[v.id]));
+  if (!missing) return;
+  try { const r = await sfMap(c.d, c.k); await saveCfg({ sf: { ...c, map: r.map, miss: r.miss, at: Date.now() } }); } catch { await saveCfg({ sf: { ...c, at: Date.now() } }); }
+}
+function renderSfState() {
+  const el = $('#sfState'); if (!el) return;
+  const c = Sf.cfg();
+  if (!Sf.ready()) { el.innerHTML = '<span style="color:var(--warn,#a15c00)">Non collegati.</span> Finché non li colleghi, alla cassa del negozio online non si può pagare.'; $('#sfBtn').textContent = 'Collega i pagamenti Shopify'; return; }
+  const pub = [...S.products.values()].filter((p) => p.pub), ok = pub.filter((p) => p.variants.some((v) => c.map?.[v.id])).length;
+  el.innerHTML = `<b>Collegati</b> a ${esc(c.d)} · ${ok} di ${pub.length} prodotti in vendita si possono pagare${c.miss?.length ? ` · <span style="color:var(--bad)">non trovati in Shopify: ${esc(c.miss.slice(0, 5).join(', '))}${c.miss.length > 5 ? '…' : ''}</span>` : ''}`;
+  $('#sfBtn').textContent = 'Pagamenti Shopify';
+}
+function sfSheet() {
+  const c = Sf.cfg();
+  const sh = sheet(`<div class="shead"><h2>Pagamenti con Shopify</h2>${xBtn}</div><div class="stack">
+    <p class="muted small">Alla cassa del negozio online il cliente tocca <b>Paga</b> e finisce nel checkout di Shopify: carta, Apple Pay, Google Pay. L'ordine e l'incasso arrivano nel tuo Shopify.</p>
+    <label class="field"><span>Dominio del negozio Shopify</span><input id="sfD" class="mono" value="${esc(c.d || '')}" placeholder="tuonegozio.myshopify.com" autocapitalize="off" spellcheck="false" inputmode="url"></label>
+    ${pwField('sfK', c.k ? 'Token Storefront (già salvato: lascia vuoto per tenerlo)' : 'Token Storefront (pubblico)', 'off')}
+    <details class="vcard"><summary>${ICON.chev}<b class="grow">Dove trovo dominio e token</b></summary><div class="vbody"><ol class="small" style="padding-left:18px;margin:0;line-height:1.65">
+      <li>Nell'app o nel sito di Shopify installa il canale di vendita <b>Headless</b> (gratis, di Shopify).</li>
+      <li>Apri <b>Headless</b> → <b>Crea storefront</b>.</li>
+      <li>In <b>Storefront API</b> copia il <b>token di accesso pubblico</b> e incollalo qui.</li>
+      <li>Rendi disponibili i prodotti nel canale Headless (dal prodotto: <i>Canali di vendita</i>).</li>
+      <li>Il dominio è quello che finisce con <b>.myshopify.com</b> (Impostazioni → Domini).</li></ol>
+      <p class="tiny muted" style="margin-top:8px">Il token pubblico serve solo a leggere i prodotti e creare il carrello: Shopify lo pensa apposta per stare nei siti. I prodotti si abbinano da soli per codice SKU, oppure per nome e varianti.</p></div></details>
+    <button class="btn primary xl" id="sfOk" type="button">${Sf.ready() ? 'Salva e riabbina i prodotti' : 'Collega Shopify'}</button>
+    ${Sf.ready() ? '<button class="btn danger" id="sfOff" type="button">Scollega</button>' : ''}</div>`);
+  const g = (id) => sh.el.querySelector('#' + id);
+  bindShow(sh.el);
+  g('sfOk').onclick = async () => {
+    const d = g('sfD').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    const k = g('sfK').value.trim() || c.k || '';
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) { toast('Scrivi il dominio, es. tuonegozio.myshopify.com', 'bad'); return; }
+    if (!/^[\w-]{20,100}$/.test(k)) { toast('Incolla il token Storefront', 'bad'); return; }
+    const b = g('sfOk'); b.disabled = true; b.textContent = 'Controllo Shopify…';
+    try {
+      const shop = await sfQuery(d, k, '{shop{name}}');
+      b.textContent = 'Abbino i prodotti…';
+      const r = await sfMap(d, k);
+      await saveCfg({ sf: { d, k, map: r.map, miss: r.miss, at: Date.now() } });
+      sh.close(); feedback('add');
+      toast(`Collegato a <b>${esc(shop.shop?.name || d)}</b> · ${Object.keys(r.map).length} varianti abbinate${r.miss.length ? ` · ${r.miss.length} non trovate` : ''}`, 'ok');
+      renderAltro();
+      if (Pub.ready()) publishNow({ force: true }).catch((e) => toast(esc(e.message), 'bad'));
+      else setTimeout(() => toast('Ora collega anche il negozio online, così i clienti vedono il tasto Paga', '', { label: 'Collega', run: shopSetupSheet }), 2600);
+    } catch (e) { toast(esc(e.message), 'bad'); b.disabled = false; b.textContent = 'Collega Shopify'; }
+  };
+  g('sfOff') && (g('sfOff').onclick = () => confirmSheet('Scollegare i pagamenti Shopify?', 'Scollega', async () => {
+    await saveCfg({ sf: null }); sh.close(); toast('Scollegati: alla cassa non si può più pagare online'); renderAltro();
+    if (Pub.ready()) publishNow({ force: true }).catch(() => {});
+  }));
+}
+$('#sfBtn').addEventListener('click', sfSheet);
+
+/* chiave del proprietario: i clienti cifrano il carrello con quella pubblica, solo questo telefono lo legge */
+async function ensureOwnerKey() {
+  if (S.cfg.ok?.pub?.x || !crypto?.subtle) return;
+  try {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+    const pub = await crypto.subtle.exportKey('jwk', kp.publicKey), priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    await saveCfg({ ok: { pub: { x: pub.x, y: pub.y }, priv } });
+  } catch { /* */ }
+}

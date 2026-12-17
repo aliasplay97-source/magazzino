@@ -2,7 +2,8 @@
 /* Clienti collegati nel negozio.
    Ogni telefono dentro il negozio manda la sua posizione a un "ripetitore" pubblico (MQTT su WebSocket)
    e riceve quella degli altri. Si mandano solo: posizione, direzione, colore dei vestiti e se si è alla cassa.
-   Nessun nome, nessun dato personale, niente prodotti o cestino.
+   Nessun nome, nessun dato personale. Il cestino viaggia a parte, cifrato con la chiave pubblica del proprietario:
+   lo legge solo il telefono del proprietario.
    Due ripetitori in parallelo: se uno non risponde, si continua con l'altro. */
 const Live = (() => {
   const BROKERS = (typeof window !== 'undefined' && Array.isArray(window.LIVE_BROKERS)) ? window.LIVE_BROKERS
@@ -11,8 +12,8 @@ const Live = (() => {
   const ME = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   // stanza: una per sito, così negozi diversi non si mescolano
   const room = (() => { let h = 0x811c9dc5; const s = location.host + location.pathname.replace(/[^/]*$/, ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); })();
-  const BASE = `eldra-shop/v1/${room}/`;
-  let active = false, handlers = {}, conns = [];
+  const BASE = `eldra-shop/v1/${room}/`, BASE_C = `eldra-shop/v1/${room}c/`;
+  let active = false, handlers = {}, conns = [], carts = false, lastCart = '';
 
   /* ---------- MQTT 3.1.1 minimo (solo QoS 0) ---------- */
   const str = (s) => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
@@ -23,7 +24,7 @@ const Live = (() => {
     const vh = [...str('MQTT'), 4, 0x02 | 0x04, 0, 30]; // sessione pulita + messaggio d'addio, keepalive 30 s
     return pkt(0x10, [...vh, ...str(cid), ...will, ...wmsg]);
   }
-  const subPkt = (topic) => pkt(0x82, [0, 1, ...str(topic), 0]);
+  const subPkt = (topic, id = 1) => pkt(0x82, [0, id, ...str(topic), 0]);
   const pubPkt = (topic, payload) => pkt(0x30, [...str(topic), ...enc.encode(payload)]);
 
   class Conn {
@@ -62,14 +63,15 @@ const Live = (() => {
         if (body[1] !== 0) { try { this.ws.close(); } catch { /* */ } return; }
         this.ok = true; this.wait = 2000;
         this.ws.send(subPkt(BASE + '+'));
+        if (carts) this.ws.send(subPkt(BASE_C + '+', 2));
         this.ping = setInterval(() => this.send(new Uint8Array([0xc0, 0])), 20000);
         status();
       } else if (type === 9) { // SUBACK: ora ricevo anche io, mi presento
-        announce(true);
+        announce(true); sendCart();
       } else if (type === 3) { // PUBLISH
         const tl = (body[0] << 8) | body[1], topic = dec.decode(body.subarray(2, 2 + tl));
         const off = 2 + tl + (((h >> 1) & 3) ? 2 : 0);
-        if (body.length - off > 400) return;
+        if (body.length - off > 6000) return;
         incoming(topic, dec.decode(body.subarray(off)));
       }
     }
@@ -79,8 +81,17 @@ const Live = (() => {
   const peers = new Map(); // id -> { q, seen }
   const MAX = 24;
   const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  const cartQ = new Map();
   function incoming(topic, txt) {
-    if (!topic.startsWith(BASE)) return;
+    if (topic.startsWith(BASE_C)) { // cestini (solo per il proprietario)
+      const id = topic.slice(BASE_C.length);
+      if (!carts || id === ME || !/^[a-z0-9]{4,16}$/.test(id)) return;
+      if (!txt) { cartQ.delete(id); handlers.cart?.(id, null); return; }
+      let d; try { d = JSON.parse(txt); } catch { return; }
+      if (!d || !num(d.q, 0, 1e14) || (cartQ.get(id) || 0) >= d.q) return;
+      cartQ.set(id, d.q); handlers.cart?.(id, d); return;
+    }
+    if (!topic.startsWith(BASE) || txt.length > 400) return;
     const id = topic.slice(BASE.length);
     if (id === ME || !/^[a-z0-9]{4,16}$/.test(id)) return;
     if (!txt) { if (peers.delete(id)) { handlers.leave?.(id); status(); } return; }
@@ -95,7 +106,7 @@ const Live = (() => {
       x: d.x, y: d.y, dir: { u: 'up', d: 'down', l: 'left', r: 'right' }[d.d] || 'down', moving: d.m === 1,
       look: Number.isInteger(d.k) && d.k >= 0 && d.k < 64 ? d.k : 0, till: d.s === 'c',
     });
-    if (d.h === 1) announce(false); // un nuovo arrivato: gli dico subito dove sono
+    if (d.h === 1) { announce(false); sendCart(); } // un nuovo arrivato: gli dico subito dove sono
   }
   let lastState = null, lastSent = 0, hello = 0;
   function announce(isHello) { if (lastState) publish(lastState, isHello); }
@@ -105,12 +116,14 @@ const Live = (() => {
     const p = pubPkt(BASE + ME, msg);
     conns.forEach((c) => c.send(p));
   }
+  function sendCart() { if (lastCart) { const p = pubPkt(BASE_C + ME, lastCart); conns.forEach((c) => c.send(p)); } }
   function status() { handlers.status?.({ online: conns.some((c) => c.ok), count: peers.size }); }
   // chi non si fa sentire da 15 secondi è uscito
   setInterval(() => {
     const now = Date.now();
     for (const [id, p] of peers) if (now - p.seen > 15000) { peers.delete(id); handlers.leave?.(id); status(); }
     if (active && lastState && now - lastSent > 4000) publish(lastState, false);
+    if (active && lastCart && now % 20000 < 2000) sendCart();
   }, 2000);
 
   return {
@@ -124,11 +137,14 @@ const Live = (() => {
       active = true; conns = BROKERS.map((u, n) => new Conn(u, n)); conns.forEach((c) => c.open());
     },
     move(st) { publish(st, false); },
+    // il cestino, già cifrato: { q, e, iv, d }
+    cart(obj) { lastCart = obj ? JSON.stringify({ q: Date.now(), ...obj }) : ''; if (lastCart) sendCart(); else { const p = pubPkt(BASE_C + ME, ''); conns.forEach((c) => c.send(p)); } },
+    watchCarts() { if (carts) return; carts = true; conns.forEach((c) => c.send(subPkt(BASE_C + '+', 2))); },
     leave() {
       if (!active) return;
-      const bye = pubPkt(BASE + ME, '');
-      conns.forEach((c) => { c.send(bye); c.close(); });
-      active = false; conns = []; lastState = null;
+      const bye = pubPkt(BASE + ME, ''), byeC = pubPkt(BASE_C + ME, '');
+      conns.forEach((c) => { c.send(bye); if (lastCart) c.send(byeC); c.close(); });
+      active = false; conns = []; lastState = null; lastCart = '';
       for (const id of peers.keys()) handlers.leave?.(id);
       peers.clear(); status();
     },

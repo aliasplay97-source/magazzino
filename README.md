@@ -62,21 +62,20 @@ Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per cammina
 
 Finché il negozio non è collegato, **sul telefono del proprietario** (con l'accesso fatto) il negozio mostra già i prodotti in vendita, in vetrina e sugli scaffali, con un avviso: i clienti però non li vedono ancora.
 
-### Pagamento alla cassa
+### Pagamento alla cassa (Shopify)
 
-Alla cassa il cliente vede il conto, sceglie **ritiro in negozio** o **spedizione** e come pagare:
+Alla cassa si paga **solo quando colleghi Shopify**: il cliente tocca **Paga**, il negozio crea il carrello su Shopify e lo porta al checkout di Shopify (carta, Apple Pay, Google Pay). Ordine e incasso arrivano nel tuo Shopify. Quando il cliente torna nel negozio dopo aver pagato, il cestino si svuota da solo.
 
-- **PayPal o carta**: si apre PayPal con l'importo già compilato (serve il tuo nome di *paypal.me*).
-- **Bonifico**: intestatario, IBAN, importo e causale con il codice dell'ordine, ognuno con il tasto *copia*.
-- **Al ritiro in negozio**: paga quando passa a ritirare.
+Finché Shopify non è collegato, alla cassa non si può pagare: il cliente può solo **prenotare su WhatsApp** e pagare in negozio. In fondo al messaggio c'è un link che apre la prenotazione nel gestionale: **Registra la vendita** scala le quantità (una volta sola).
 
-Poi manda l'ordine su **WhatsApp** al numero del negozio, con un codice (es. `ELD-7K3QF`), i prodotti, il totale, il modo di pagamento e, se c'è la spedizione, nome e indirizzo. Nome e indirizzo non restano salvati da nessuna parte: arrivano solo a te nel messaggio.
+**Collegare Shopify** (Altro → Shopify → **Collega i pagamenti Shopify**):
 
-**Impostazioni** (Altro → Negozio online → Impostazioni / Collega il negozio): nome di paypal.me, intestatario e IBAN (controllato), pagamento al ritiro sì/no, costo della spedizione (vuoto = solo ritiro, 0 = gratis). PayPal e IBAN li vedono i clienti alla cassa.
+1. In Shopify installa il canale di vendita **Headless** (gratis, di Shopify) e crea uno storefront.
+2. Copia il **token di accesso pubblico** della Storefront API e il dominio `…myshopify.com`.
+3. Rendi disponibili i prodotti nel canale Headless.
+4. Incolla dominio e token nell'app: i prodotti si abbinano da soli (per SKU, poi per handle/nome e varianti). L'app ti dice quali prodotti in vendita non ha trovato in Shopify: quelli non si possono pagare online.
 
-**Registrare l'ordine nel magazzino:** in fondo al messaggio WhatsApp c'è un link. Toccalo (o copia il messaggio e incollalo in *Altro → Negozio online → Registra un ordine ricevuto*): si apre l'ordine con le quantità che hai. Quando hai ricevuto il pagamento tocca **Registra la vendita**: le quantità scendono, la vendita va nei report come *PayPal online* / *Bonifico online* / *Al ritiro online*, e il negozio online si aggiorna. Lo stesso ordine non si può registrare due volte.
-
-> Importante: PayPal e bonifico arrivano direttamente a te. Prima di spedire o consegnare, controlla di aver ricevuto davvero l'importo giusto.
+Il token pubblico può solo leggere i prodotti e creare carrelli: Shopify lo pensa apposta per stare nei siti.
 
 ### Clienti collegati
 
@@ -85,6 +84,7 @@ Chi è dentro il negozio vede gli altri clienti collegati in quel momento: ognun
 - I telefoni si scambiano la posizione tramite due *ripetitori* pubblici gratuiti (MQTT: `broker.emqx.io` e `broker.hivemq.com`): se uno non risponde si continua con l'altro.
 - Si manda solo: posizione, direzione, colore dei vestiti e se si è alla cassa. **Nessun nome, nessun dato personale, niente cestino.**
 - Chi esce dal negozio, chiude la pagina o passa a un'altra app sparisce subito (al massimo dopo 15 secondi).
+- **Solo il proprietario vede i carrelli.** Dal suo telefono (con l'accesso fatto) nel negozio compare il tasto **Clienti e carrelli**: ogni cliente con i prodotti nel cestino e il totale, più il totale di tutti i cestini. Sopra i personaggi vede l'importo del cestino. Il cestino viaggia **cifrato** con la chiave pubblica del proprietario (nel catalogo): sul canale pubblico nessun altro può leggerlo. La chiave privata resta solo sul telefono del proprietario e non va nei backup.
 
 ## Accesso proprietario
 
