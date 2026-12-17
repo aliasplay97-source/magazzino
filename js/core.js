@@ -1,7 +1,7 @@
 'use strict';
 /* Strumenti comuni: selettori, formati, avvisi, suoni, fogli, file. */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,21 +72,54 @@ function feedback(kind) {
   if (cfg.vibe !== false) { try { navigator.vibrate?.(kind === 'err' ? [90, 60, 90] : 40); } catch { /* */ } }
 }
 
+/* ---------- livelli (fogli e fotocamera) e tasto Indietro ---------- */
+// Con un foglio o la fotocamera aperti, il tasto/gesto Indietro chiude quello in cima invece di uscire dall'app.
+const Layers = {
+  n: 0, skip: 0, atModal: false, pending: 0, waiters: [],
+  open() {
+    this.n++;
+    if (this.pending) { clearTimeout(this.pending); this.pending = 0; this.flush(); } // un foglio sostituisce l'altro: stessa voce di cronologia
+    if (!this.atModal) { history.pushState({ modal: 1 }, ''); this.atModal = true; }
+  },
+  closed(fromPop) {
+    this.n = Math.max(0, this.n - 1);
+    if (this.n || !this.atModal || fromPop) { if (!this.n) this.flush(); return; }
+    clearTimeout(this.pending);
+    this.pending = setTimeout(() => { this.pending = 0; if (!this.n && this.atModal) { this.atModal = false; this.skip++; history.back(); } else this.flush(); }, 0);
+  },
+  flush() { this.waiters.splice(0).forEach((f) => f()); },
+};
+addEventListener('popstate', () => {
+  Layers.atModal = !!history.state?.modal;
+  if (Layers.skip > 0) { Layers.skip--; Layers.flush(); return; }
+  if (Layers.n <= 0) return;
+  if (!$('#scanner').hidden) Scanner.close(true);
+  else if (sheetStack.length) sheetStack[sheetStack.length - 1].close(true);
+  if (Layers.n > 0 && !Layers.atModal) { history.pushState({ modal: 1 }, ''); Layers.atModal = true; }
+});
+// ricaricando la pagina su una voce "foglio aperto" non resta nulla di aperto
+if (history.state?.modal) history.replaceState(null, '');
+
 /* ---------- fogli a scomparsa ---------- */
 const sheetStack = [];
-function sheet(html, { full = false, onClose } = {}) {
+function sheet(html, { full = false, onClose, guard } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet' + (full ? ' full' : '');
   wrap.innerHTML = `<div class="panel" role="dialog" aria-modal="true">${full ? '' : '<div class="grab"></div>'}${html}</div>`;
   $('#sheets').append(wrap);
   document.body.style.overflow = 'hidden';
+  Layers.open();
   const api = {
     el: wrap.querySelector('.panel'),
-    close() {
+    form: !!guard,
+    // guard: se restituisce false la chiusura viene annullata (es. modulo con modifiche)
+    close(fromPop, force) {
       if (!wrap.isConnected) return;
+      if (guard && !force && guard() === false) return;
       wrap.remove();
       const i = sheetStack.indexOf(api); if (i >= 0) sheetStack.splice(i, 1);
-      if (!sheetStack.length) document.body.style.overflow = '';
+      if (!sheetStack.length && $('#scanner').hidden) document.body.style.overflow = '';
+      Layers.closed(fromPop);
       onClose?.();
     },
   };
@@ -101,7 +134,13 @@ function sheet(html, { full = false, onClose } = {}) {
   }
   return api;
 }
-const closeAllSheets = () => { while (sheetStack.length) sheetStack[sheetStack.length - 1].close(); };
+// chiude tutti i fogli e attende che la cronologia sia sistemata
+function closeAllSheets() {
+  if (!sheetStack.length) return Promise.resolve();
+  const done = new Promise((r) => { Layers.waiters.push(r); setTimeout(r, 600); });
+  while (sheetStack.length) sheetStack[sheetStack.length - 1].close(false, true);
+  return done;
+}
 const xBtn = `<button class="iconbtn" data-close type="button" aria-label="Chiudi">${ICON.x}</button>`;
 
 function confirmSheet(msg, okLabel, run, { danger = true, detail = '' } = {}) {
@@ -111,17 +150,67 @@ function confirmSheet(msg, okLabel, run, { danger = true, detail = '' } = {}) {
 }
 
 /* ---------- file: condividi o scarica ---------- */
-async function deliverFile(name, data, mime, { share = true, title } = {}) {
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// iPhone: foglio di condivisione (Salva su File, Stampa, WhatsApp…). Android: scarica il file e offre "Condividi".
+async function deliverFile(name, data, mime, { share = IS_IOS, title } = {}) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
-  const file = new File([blob], name, { type: mime || blob.type });
-  if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+  const file = new File([blob], name, { type: mime || blob.type || 'application/octet-stream' });
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  if (share && canShare) {
     try { await navigator.share({ files: [file], title: title || name }); return true; }
     catch (e) { if (e.name === 'AbortError') return false; }
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  if (canShare && !share) toast(`Salvato in Download: ${esc(name)}`, 'ok', { label: 'Condividi', run: () => navigator.share({ files: [file], title: title || name }).catch(() => {}) });
   return true;
+}
+
+/* ---------- cifratura (backup protetti e PIN) ---------- */
+const enc8 = (s) => new TextEncoder().encode(s);
+const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const KDF_IT = 310000;
+async function pbkdf2(pass, salt, it = KDF_IT) {
+  const base = await crypto.subtle.importKey('raw', enc8(pass), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
+  return { base, salt, it };
+}
+async function aesKey(pass, salt, it = KDF_IT) {
+  const { base } = await pbkdf2(pass, salt, it);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function pinHash(pin, saltB64, it = 150000) {
+  const salt = saltB64 ? fromB64(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const { base } = await pbkdf2(pin, salt, it);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: it, hash: 'SHA-256' }, base, 256));
+  return { salt: toB64(salt), hash: toB64(bits), it };
+}
+async function gz(u8, dir) {
+  if (typeof CompressionStream === 'undefined') return null;
+  const st = new Blob([u8]).stream().pipeThrough(dir === 'c' ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+// formato del backup protetto: "MAGZ" | versione | compresso? | sale(16) | iv(12) | dati cifrati AES-GCM-256
+async function encryptBackup(obj, pass) {
+  let data = enc8(JSON.stringify(obj)); let flag = 0;
+  const z = await gz(data, 'c').catch(() => null); if (z) { data = z; flag = 1; }
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await aesKey(pass, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
+  const out = new Uint8Array(6 + 16 + 12 + ct.length);
+  out.set(enc8('MAGZ'), 0); out[4] = 1; out[5] = flag; out.set(salt, 6); out.set(iv, 22); out.set(ct, 34);
+  return new Blob([out], { type: 'application/octet-stream' });
+}
+const isEncryptedBackup = (u8) => u8.length > 34 && String.fromCharCode(...u8.subarray(0, 4)) === 'MAGZ';
+async function decryptBackup(u8, pass) {
+  const salt = u8.subarray(6, 22), iv = u8.subarray(22, 34), ct = u8.subarray(34);
+  const key = await aesKey(pass, salt);
+  let data;
+  try { data = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct)); }
+  catch { throw new Error('Password sbagliata'); }
+  if (u8[5] === 1) { data = await gz(data, 'd'); if (!data) throw new Error('Questo telefono non riesce ad aprire il backup: aggiorna il browser'); }
+  return JSON.parse(new TextDecoder().decode(data));
 }
 
 /* ---------- librerie caricate solo quando servono ---------- */
@@ -161,7 +250,12 @@ function pickPhoto(camera) {
   return new Promise((resolve) => {
     const i = camera ? $('#photoShot') : $('#photoPick');
     i.value = '';
-    i.onchange = () => resolve(i.files[0] || null);
+    let done = false;
+    const end = (f) => { if (!done) { done = true; resolve(f); } };
+    i.onchange = () => end(i.files[0] || null);
+    i.oncancel = () => end(null);
+    // browser senza evento "cancel": se si torna all'app senza aver scelto, chiude dopo un attimo
+    if (!('oncancel' in HTMLElement.prototype)) addEventListener('focus', () => setTimeout(() => { if (!i.files.length) end(null); }, 4000), { once: true });
     i.click();
   });
 }

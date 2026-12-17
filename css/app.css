@@ -309,5 +309,25 @@ details.help li{margin-bottom:6px}
 .scanresult .q small{display:block;font-size:10.5px;font-weight:600}
 .scanresult.ok{box-shadow:0 0 0 3px #3ee07f}.scanresult.bad{box-shadow:0 0 0 3px #ff3b4f}
 
+/* ---------- blocco con PIN ---------- */
+.lock{position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-items:center;padding:calc(20px + var(--top)) 20px calc(20px + var(--bot))}
+.lockbox{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.lockbox .logo svg{width:56px;height:56px}
+.lockbox h2{margin-top:6px}
+.dots{display:flex;gap:14px;height:22px;align-items:center;margin:8px 0 6px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink3)}
+.dots i.on{background:var(--ink);border-color:var(--ink)}
+.dots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin:8px 0 6px}
+.keypad button{width:76px;height:76px;border-radius:50%;border:0;background:var(--bg2);font-size:28px;font-weight:600;color:var(--ink)}
+.keypad button:active{background:var(--bg3)}
+.keypad button[data-k=ok]{font-size:17px;font-weight:750;color:var(--acc)}
+.keypad button[data-k=del]{font-size:22px;background:transparent}
+.lockbox .field{width:100%;text-align:left}
+.pwrow{position:relative}
+.pwrow input{padding-right:92px}
+.pwrow button{position:absolute;right:4px;bottom:4px;height:38px;border:0;background:transparent;color:var(--acc);font-weight:650;font-size:13px;padding:0 8px}
+
 @media (min-width:700px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -38,12 +38,24 @@ addEventListener('store:change', () => {
 });
 
 // lettore esterno: funziona da qualunque schermata
-Wedge.onCode = (code) => {
-  if (!$('#scanner').hidden) return;
-  if (sheetStack.length) closeAllSheets();
+Wedge.onCode = async (code) => {
+  if (Lock.locked || !$('#scanner').hidden) return;
+  const top = sheetStack[sheetStack.length - 1];
+  if (top?.form) { feedback('err'); toast('Chiudi la scheda aperta prima di leggere un codice', 'bad'); return; }
+  if (sheetStack.length) await closeAllSheets();
   if (UI.view !== 'cassa') location.hash = '#cassa';
   handleCode(code);
 };
+
+// la stessa app aperta in due schede dello stesso telefono: avvisa, perché le modifiche non salvate di una non si vedono nell'altra
+try {
+  const bc = new BroadcastChannel('magazzino');
+  bc.onmessage = (e) => {
+    if (e.data === 'hello') bc.postMessage('here');
+    if (e.data === 'hello' || e.data === 'here') toast('L\'app è aperta anche in un\'altra scheda: usane una sola per non perdere modifiche', 'bad');
+  };
+  bc.postMessage('hello');
+} catch { /* */ }
 
 // prima di chiudere: avvisa se ci sono modifiche non salvate (restano comunque nella bozza)
 addEventListener('beforeunload', (e) => { if (pendingCount()) { writeDraft(); e.preventDefault(); e.returnValue = ''; } });
@@ -62,6 +74,7 @@ async function boot() {
     return;
   }
   applyTheme();
+  if (Lock.enabled()) Lock.show();
   const restored = await applyDraft();
   route();
   if (restored) toast(restored === 1 ? 'Ritrovata 1 modifica non salvata dall\'ultima volta' : `Ritrovate ${restored} modifiche non salvate dall'ultima volta`, '', { label: 'Rivedi', run: pendingSheet });

@@ -241,10 +241,10 @@ function mvRow(m) {
     <span class="ch ${m.ch < 0 ? 'neg' : 'pos'}">${m.ch > 0 ? '+' : ''}${m.ch}</span>
     ${!m.u && m.type !== 'undo' && m.type !== 'import' ? `<button class="iconbtn" data-undo="${esc(m.id)}" type="button" aria-label="Annulla operazione" style="width:36px;height:36px">${ICON.undo}</button>` : ''}</div>`;
 }
-function bindUndo(root) {
+function bindUndo(root, after) {
   $$('[data-undo]', root).forEach((b) => {
     b.onclick = () => {
-      try { const r = undoMove(b.dataset.undo); feedback('add'); toast('Operazione annullata', 'ok'); if (UI.current?.vid === r.v.id) showCurrent(r.p.id, r.v.id, 'Operazione annullata', 'info'); render(); }
+      try { const r = undoMove(b.dataset.undo); feedback('add'); toast('Operazione annullata', 'ok'); if (UI.current?.vid === r.v.id) showCurrent(r.p.id, r.v.id, 'Operazione annullata', 'info'); render(); after?.(); }
       catch (e) { feedback('err'); toast(esc(e.message), 'bad'); }
     };
   });
@@ -292,11 +292,11 @@ function attachCode(code) {
 }
 
 function saveUiState() {
-  try { sessionStorage.setItem('mg_ui', JSON.stringify({ cart: UI.cart, count: [...UI.count], session: UI.session.slice(0, 40), disc: UI.disc, discPct: UI.discPct })); } catch { /* */ }
+  try { localStorage.setItem('mg_ui', JSON.stringify({ cart: UI.cart, count: [...UI.count], session: UI.session.slice(0, 40), disc: UI.disc, discPct: UI.discPct })); } catch { /* */ }
 }
 function loadUiState() {
   try {
-    const d = JSON.parse(sessionStorage.getItem('mg_ui') || '{}');
+    const d = JSON.parse(localStorage.getItem('mg_ui') || '{}');
     UI.cart = Array.isArray(d.cart) ? d.cart : []; UI.count = new Map(Array.isArray(d.count) ? d.count : []);
     UI.session = Array.isArray(d.session) ? d.session : []; UI.disc = d.disc || 0; UI.discPct = !!d.discPct;
   } catch { /* */ }

@@ -6,7 +6,7 @@
  * Le modifiche in sospeso sono comunque tenute in una bozza, così non si perdono se il telefono chiude l'app.
  */
 
-const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'manual', theme: '', lastBackup: 0 };
+const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'manual', theme: '', lastBackup: 0, pin: null, lockAfter: 0 };
 const S = {
   db: null,
   cfg: { ...DEFAULT_CFG },
@@ -277,7 +277,7 @@ async function exportArchive() {
   const keys = await reqP(st.getAllKeys()); const vals = await reqP(st.getAll());
   const used = new Set(); for (const p of S.products.values()) { if (p.img) used.add(p.img); p.variants.forEach((v) => v.img && used.add(v.img)); }
   for (let i = 0; i < keys.length; i++) if (used.has(keys[i])) images[keys[i]] = await blobToDataURL(vals[i]);
-  return { app: 'magazzino', v: 2, at: new Date().toISOString(), cfg: { ...S.cfg, lastBackup: undefined }, products: [...S.products.values()], moves: [...S.moves.values()], images };
+  return { app: 'magazzino', v: 2, at: new Date().toISOString(), cfg: { ...S.cfg, lastBackup: undefined, pin: undefined, lockAfter: undefined }, products: [...S.products.values()], moves: [...S.moves.values()], images };
 }
 async function importArchive(d, mode = 'replace') {
   if (!d || d.app !== 'magazzino' || !Array.isArray(d.products)) throw new Error('Questo file non è un backup di Magazzino');
@@ -289,7 +289,7 @@ async function importArchive(d, mode = 'replace') {
   for (const [k, b] of blobs) t.objectStore('images').put(b, k);
   for (const p of d.products) t.objectStore('products').put(normProduct(p));
   for (const m of d.moves || []) if (m && m.id) t.objectStore('moves').put(m);
-  if (d.cfg && mode === 'replace') t.objectStore('meta').put({ ...S.cfg, ...d.cfg, lastBackup: S.cfg.lastBackup }, 'cfg');
+  if (d.cfg && mode === 'replace') t.objectStore('meta').put({ ...S.cfg, ...d.cfg, lastBackup: S.cfg.lastBackup, pin: S.cfg.pin || null, lockAfter: S.cfg.lockAfter ?? 0 }, 'cfg');
   await txDone(t);
   await loadAll();
   window.dispatchEvent(new Event('store:change'));

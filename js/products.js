@@ -97,7 +97,7 @@ function productSheet(id) {
       catch (e) { feedback('err'); toast(esc(e.message), 'bad'); }
     };
   });
-  bindUndo(el);
+  bindUndo(el, () => productSheet(id));
   el.querySelector('#psEdit').onclick = () => editProduct(id);
   el.querySelector('#psLabels').onclick = () => labelsDialog(p.variants.map((v) => ({ p, v })));
   el.querySelector('#psDup').onclick = () => { sh.close(); editProduct(null, { from: p }); };
@@ -140,11 +140,11 @@ function variantSheet(pid, vid) {
       try {
         const r = stockOp(pid, vid, op, Math.max(1, +qi.value || 1));
         if (r) { UI.session.unshift(r.m.id); feedback(op === 'sale' || op === 'damage' ? 'ok' : 'add'); toast(`${TYPES[op]} registrato · ora ${r.v.qty}`, 'ok'); }
-        sh.close(); variantSheet(pid, vid); if (openProductSheet) productSheet(pid); render();
+        sh.close(); if (openProductSheet) productSheet(pid); variantSheet(pid, vid); render();
       } catch (e) { feedback('err'); toast(esc(e.message), 'bad'); }
     };
   });
-  bindUndo(el);
+  bindUndo(el, () => { sh.close(); if (openProductSheet) productSheet(pid); variantSheet(pid, vid); });
   const safe = code.replace(/[^\w-]/g, '_');
   el.querySelector('#vsBar').onclick = async () => deliverFile(`barcode-${safe}.png`, await codePng(code, 'bar'), 'image/png');
   el.querySelector('#vsQr').onclick = async () => deliverFile(`qr-${safe}.png`, await codePng(code, 'qr'), 'image/png');
@@ -173,15 +173,23 @@ function editProduct(id, preset = {}) {
   };
   if (!id) D.variants.forEach((v) => { v.init = 0; v.qty = 0; });
   const newImgs = new Set();
-  let saved = false;
+  let saved = false, dirty = false;
   const cats = [...new Set([...S.products.values()].map((p) => p.cat).filter(Boolean))];
   const vendors = [...new Set([...S.products.values()].map((p) => p.vendor).filter(Boolean))];
 
   const sh = sheet(`<div class="shead"><button class="iconbtn" data-close type="button" aria-label="Chiudi">${ICON.x}</button><h2>${id ? 'Modifica prodotto' : 'Nuovo prodotto'}</h2><button class="btn primary sm" id="fSave" type="button">Fatto</button></div>
     <div class="stack" id="fBody"></div>
     <datalist id="dlCats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist><datalist id="dlVend">${vendors.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>`,
-  { full: true, onClose: () => { if (!saved) newImgs.forEach((k) => { idbDel('images', k).catch(() => {}); S.pend.imgs.delete(k); const u = S.imgUrls.get(k); if (u) URL.revokeObjectURL(u); S.imgUrls.delete(k); }); } });
+  { full: true,
+    guard: () => {
+      if (saved || !dirty) return true;
+      confirmSheet('Uscire senza confermare?', 'Esci senza salvare', () => sh.close(false, true), { detail: 'Le modifiche a questo prodotto andranno perse.' });
+      return false;
+    },
+    onClose: () => { if (!saved) newImgs.forEach((k) => { idbDel('images', k).catch(() => {}); S.pend.imgs.delete(k); const u = S.imgUrls.get(k); if (u) URL.revokeObjectURL(u); S.imgUrls.delete(k); }); } });
   const body = sh.el.querySelector('#fBody');
+  body.addEventListener('input', () => { dirty = true; });
+  body.addEventListener('click', (e) => { if (e.target.closest('button')) dirty = true; });
 
   async function choosePhoto(camera) {
     const f = await pickPhoto(camera); if (!f) return null;
@@ -321,11 +329,11 @@ function editProduct(id, preset = {}) {
         s2.close(); draw(openSet());
       };
     });
-    sh.el.querySelector('#fSave').onclick = submit;
-    body.querySelector('#fSave2').onclick = submit;
+    sh.el.querySelector('#fSave').onclick = () => submit();
+    body.querySelector('#fSave2').onclick = () => submit();
   }
 
-  function submit() {
+  function submit(confirmed) {
     readTop();
     // valori scritti ma non ancora confermati con Invio
     $$('[data-oval]', body).forEach((inp) => { if (inp.value.trim()) { const o = D.options[+inp.dataset.oval]; inp.value.split(',').map((x) => x.trim()).filter(Boolean).forEach((x) => { if (!o.values.includes(x)) o.values.push(x); }); } });
@@ -346,6 +354,12 @@ function editProduct(id, preset = {}) {
     const tk = new Set(), ts = new Set();
     D.variants.forEach((v) => { if (v.barcode) tk.add(v.barcode); if (v.sku) ts.add(v.sku); });
     const old = id ? S.products.get(id) : null;
+    const lost = old ? old.variants.filter((ov) => ov.qty > 0 && !D.variants.some((v) => v.id === ov.id)) : [];
+    if (lost.length && confirmed !== true) {
+      confirmSheet(lost.length === 1 ? 'Togliere una variante con pezzi in magazzino?' : `Togliere ${lost.length} varianti con pezzi in magazzino?`, 'Togli e conferma', () => submit(true),
+        { detail: lost.map((v) => `${esc(vLabel(v) || 'Articolo')}: ${v.qty} pz`).join(' · ') + '. Spariranno dal magazzino.' });
+      return;
+    }
     const variants = D.variants.map((v) => {
       const bc = v.barcode || newBarcode(tk); tk.add(bc);
       const sku = v.sku || newSku(ts); ts.add(sku);

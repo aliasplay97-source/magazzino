@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=1.1.0">
 </head>
 <body>
 <div id="app">
@@ -148,11 +148,19 @@
     </div>
 
     <div class="card stack">
+      <h3>Privacy e sicurezza</h3>
+      <p class="muted small">I tuoi dati restano <b>solo su questo telefono</b>: non vanno su internet e chi apre il link dell'app trova un magazzino vuoto, il suo. Per proteggerli anche da chi prende in mano il telefono, attiva il PIN.</p>
+      <div class="row"><div class="grow"><b>Blocco con PIN</b><div class="tiny muted" id="pinState">Non attivo</div></div><button class="btn sm" id="pinBtn" type="button">Imposta PIN</button></div>
+      <label class="field" id="lockAfterRow"><span>Chiedi il PIN</span><select id="sLockAfter"><option value="0">Ogni volta che riapri l'app</option><option value="1">Dopo 1 minuto fuori dall'app</option><option value="5">Dopo 5 minuti fuori dall'app</option><option value="15">Dopo 15 minuti fuori dall'app</option></select></label>
+      <button class="btn" id="lockNow" type="button">Blocca adesso</button>
+    </div>
+
+    <div class="card stack">
       <h3>Archivio</h3>
       <p class="muted small" id="backupInfo"></p>
-      <div class="two"><button class="btn primary" id="backupBtn" type="button">Salva backup</button><label class="btn">Apri backup<input type="file" id="restoreIn" accept=".json,application/json" hidden></label></div>
+      <div class="two"><button class="btn primary" id="backupBtn" type="button">Salva backup</button><label class="btn">Apri backup<input type="file" id="restoreIn" hidden></label></div>
       <div class="two"><button class="btn" id="prodCsv" type="button">Prodotti in CSV</button><button class="btn danger" id="wipeBtn" type="button">Cancella tutto</button></div>
-      <p class="muted tiny">Il backup è un unico file con prodotti, foto, varianti, movimenti e impostazioni. Puoi mandarlo su WhatsApp o per email: chi lo apre con questa app ritrova tutto il magazzino.</p>
+      <p class="muted tiny">Il backup è un unico file con prodotti, foto, varianti, movimenti e impostazioni. Proteggilo con una password: solo chi la conosce potrà aprirlo con questa app e ritrovare il magazzino.</p>
     </div>
 
     <div class="card stack">
@@ -210,19 +218,37 @@
   </div>
 </div>
 
+<!-- blocco con PIN -->
+<div class="lock" id="lock" hidden>
+  <div class="lockbox" id="lockBox">
+    <span class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 10v12M11 10v12M14.5 10v12M18 10v12M20.5 10v12M24 10v12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <h2 id="lockTitle">Magazzino</h2>
+    <p class="muted" id="lockMsg">Inserisci il PIN</p>
+    <div class="dots" id="lockDots" aria-hidden="true"></div>
+    <div class="keypad" id="keypad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="ok" aria-label="Conferma">OK</button><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="Cancella">⌫</button>
+    </div>
+    <button class="btn ghost sm" id="lockForgot" type="button">Ho dimenticato il PIN</button>
+  </div>
+</div>
+
 <input type="file" id="photoShot" accept="image/*" capture="environment" hidden>
 <input type="file" id="photoPick" accept="image/*" hidden>
 <div id="sheets"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/core.js"></script>
-<script src="js/store.js"></script>
-<script src="js/scanner.js"></script>
-<script src="js/codes.js"></script>
-<script src="js/app.js"></script>
-<script src="js/products.js"></script>
-<script src="js/views.js"></script>
-<script src="js/io.js"></script>
-<script src="js/main.js"></script>
+<script src="js/core.js?v=1.1.0"></script>
+<script src="js/store.js?v=1.1.0"></script>
+<script src="js/scanner.js?v=1.1.0"></script>
+<script src="js/codes.js?v=1.1.0"></script>
+<script src="js/app.js?v=1.1.0"></script>
+<script src="js/products.js?v=1.1.0"></script>
+<script src="js/views.js?v=1.1.0"></script>
+<script src="js/io.js?v=1.1.0"></script>
+<script src="js/lock.js?v=1.1.0"></script>
+<script src="js/main.js?v=1.1.0"></script>
 </body>
 </html>

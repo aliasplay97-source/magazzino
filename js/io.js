@@ -108,35 +108,90 @@ $('#prodCsv').addEventListener('click', () => {
 });
 
 /* ---------- backup ---------- */
-$('#backupBtn').addEventListener('click', async () => {
+const pwField = (id, label, ac = 'new-password') => `<label class="field"><span>${label}</span><div class="pwrow"><input id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" spellcheck="false"><button type="button" data-show="${id}">Mostra</button></div></label>`;
+const bindShow = (root) => root.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => { const i = root.querySelector('#' + b.dataset.show); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Nascondi' : 'Mostra'; }; });
+
+$('#backupBtn').addEventListener('click', () => {
   if (pendingCount()) { toast('Prima salva le modifiche in sospeso: il backup contiene solo i dati salvati', '', { label: 'Salva ora', run: async () => { await doSave(); $('#backupBtn').click(); } }); return; }
-  try {
-    const d = await exportArchive();
-    const ok = await deliverFile(`magazzino-backup-${dayKey()}.json`, JSON.stringify(d), 'application/json', { title: 'Backup magazzino' });
-    if (ok) { await saveCfg({ lastBackup: Date.now() }); renderAltro(); toast('Backup creato', 'ok'); }
-  } catch (e) { toast(esc(e.message), 'bad'); }
+  const sh = sheet(`<div class="shead"><h2>Salva backup</h2>${xBtn}</div><div class="stack">
+    <p class="muted small">Un unico file con prodotti, varianti, foto e movimenti. Con la password il file è <b>cifrato</b>: senza la password nessuno può leggerlo, nemmeno se lo riceve per errore.</p>
+    <label class="toggle"><input type="checkbox" id="bkPw" checked><span>Proteggi con una password</span></label>
+    <div class="stack" id="bkPwBox">${pwField('bkP1', 'Password (almeno 6 caratteri)')}${pwField('bkP2', 'Ripeti la password')}
+      <p class="tiny muted">La password non si può recuperare: se la perdi, il file non si apre più. A chi mandi il backup comunica la password a voce o con un altro mezzo, non nello stesso messaggio.</p></div>
+    <button class="btn primary xl" id="bkSave" type="button">Salva sul telefono</button>
+    <button class="btn" id="bkSend" type="button">Invia a qualcuno</button></div>`);
+  const g = (id) => sh.el.querySelector('#' + id);
+  bindShow(sh.el);
+  g('bkPw').onchange = () => { g('bkPwBox').hidden = !g('bkPw').checked; };
+  const run = async (share) => {
+    let pass = '';
+    if (g('bkPw').checked) {
+      pass = g('bkP1').value;
+      if (pass.length < 6) { toast('La password deve avere almeno 6 caratteri', 'bad'); g('bkP1').focus(); return; }
+      if (pass !== g('bkP2').value) { toast('Le due password non coincidono', 'bad'); g('bkP2').focus(); return; }
+    }
+    const btns = [g('bkSave'), g('bkSend')]; btns.forEach((b) => { b.disabled = true; }); const lbl = g(share ? 'bkSend' : 'bkSave'); const txt = lbl.textContent; lbl.textContent = 'Preparo il file…';
+    try {
+      const d = await exportArchive();
+      const name = `magazzino-backup-${dayKey()}`;
+      const ok = pass
+        ? await deliverFile(name + '.mgz', await encryptBackup(d, pass), 'application/octet-stream', { title: 'Backup magazzino (protetto)', ...(share ? { share: true } : {}) })
+        : await deliverFile(name + '.json', JSON.stringify(d), 'application/json', { title: 'Backup magazzino', ...(share ? { share: true } : {}) });
+      if (ok) { sh.close(); await saveCfg({ lastBackup: Date.now() }); renderAltro(); toast(pass ? 'Backup protetto creato' : 'Backup creato', 'ok'); }
+    } catch (e) { toast(esc(e.message), 'bad'); }
+    finally { if (lbl.isConnected) { btns.forEach((b) => { b.disabled = false; }); lbl.textContent = txt; } }
+  };
+  g('bkSave').onclick = () => run(false);
+  g('bkSend').onclick = () => run(true);
 });
+
+function askBackupPassword(u8) {
+  return new Promise((resolve) => {
+    let done = false;
+    const sh = sheet(`<div class="shead"><h2>Backup protetto</h2>${xBtn}</div><div class="stack">
+      <p class="muted small">Questo file è cifrato. Inserisci la password scelta da chi l'ha creato.</p>
+      ${pwField('rpP', 'Password', 'off')}
+      <button class="btn primary xl" id="rpOk" type="button">Apri</button></div>`, { onClose: () => { if (!done) resolve(null); } });
+    const inp = sh.el.querySelector('#rpP'), ok = sh.el.querySelector('#rpOk');
+    bindShow(sh.el);
+    setTimeout(() => inp.focus(), 100);
+    const go = async () => {
+      if (!inp.value) return;
+      ok.disabled = true; ok.textContent = 'Apro…';
+      try { const d = await decryptBackup(u8, inp.value); done = true; sh.close(); resolve(d); }
+      catch (e) { feedback('err'); toast(esc(e.message), 'bad'); inp.select(); }
+      finally { if (ok.isConnected) { ok.disabled = false; ok.textContent = 'Apri'; } }
+    };
+    ok.onclick = go;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+  });
+}
+
 $('#restoreIn').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   let d;
-  try { d = JSON.parse(await f.text()); if (d?.app !== 'magazzino') throw new Error(); }
-  catch { toast('Questo file non è un backup di Magazzino', 'bad'); return; }
+  try {
+    const u8 = new Uint8Array(await f.arrayBuffer());
+    if (isEncryptedBackup(u8)) { d = await askBackupPassword(u8); if (!d) return; }
+    else d = JSON.parse(new TextDecoder().decode(u8));
+    if (d?.app !== 'magazzino' || !Array.isArray(d.products)) throw new Error();
+  } catch { toast('Questo file non è un backup di Magazzino', 'bad'); return; }
   const nv = d.products.reduce((s, p) => s + (p.variants?.length || 1), 0);
   const sh = sheet(`<div class="shead"><h2>Apri backup</h2>${xBtn}</div><div class="stack">
     <div class="note">Backup del ${esc(new Date(d.at).toLocaleString('it-IT'))}: <b>${d.products.length}</b> prodotti, <b>${nv}</b> articoli, <b>${(d.moves || []).length}</b> movimenti, <b>${Object.keys(d.images || {}).length}</b> foto.</div>
     <button class="btn primary xl" id="rsRep" type="button">Sostituisci tutto il magazzino</button>
     <button class="btn" id="rsMerge" type="button">Unisci: aggiungi e aggiorna i prodotti</button>
-    <p class="tiny muted">“Sostituisci” cancella i dati attuali di questo telefono e mette quelli del file. “Unisci” tiene i tuoi dati e aggiunge o aggiorna i prodotti del file.</p></div>`);
+    <p class="tiny muted">“Sostituisci” cancella i dati attuali di questo telefono e mette quelli del file. “Unisci” tiene i tuoi dati e aggiunge o aggiorna i prodotti del file. Il PIN di questo telefono resta quello attuale.</p></div>`);
   const go = async (mode) => {
     sh.close();
-    try { await importArchive(d, mode); UI.session = []; UI.cart = []; UI.count.clear(); toast('Backup caricato', 'ok'); applyTheme(); render(); }
+    try { await importArchive(d, mode); UI.session = []; UI.cart = []; UI.count.clear(); saveUiState(); toast('Backup caricato', 'ok'); applyTheme(); render(); }
     catch (err) { toast(esc(err.message), 'bad'); }
   };
   sh.el.querySelector('#rsRep').onclick = () => confirmSheet('Sostituire tutto il magazzino con il backup?', 'Sostituisci', () => go('replace'), { detail: 'I dati attuali di questo telefono vengono cancellati.' });
   sh.el.querySelector('#rsMerge').onclick = () => go('merge');
 });
 $('#wipeBtn').addEventListener('click', () => confirmSheet('Cancellare tutto il magazzino?', 'Cancella tutto', () => {
-  confirmSheet('Sei sicuro? Non si può annullare.', 'Sì, cancella', async () => { await wipeAll(); UI.session = []; UI.cart = []; UI.count.clear(); toast('Magazzino svuotato'); render(); });
+  confirmSheet('Sei sicuro? Non si può annullare.', 'Sì, cancella', async () => { await wipeAll(); UI.session = []; UI.cart = []; UI.count.clear(); saveUiState(); toast('Magazzino svuotato'); render(); });
 }, { detail: 'Prodotti, foto, varianti e movimenti di questo telefono verranno eliminati. Fai prima un backup.' }));
 
 /* ---------- impostazioni ---------- */
@@ -149,6 +204,11 @@ async function renderAltro() {
   $('#sStore').value = S.cfg.store || ''; $('#sCur').value = S.cfg.cur || 'EUR'; $('#sMin').value = S.cfg.min ?? 2; $('#sPrefix').value = S.cfg.prefix || '200';
   $('#sSave').value = S.cfg.save || 'manual'; $('#sTheme').value = S.cfg.theme || '';
   $('#sNeg').checked = !!S.cfg.neg; $('#sSound').checked = S.cfg.sound !== false; $('#sVibe').checked = S.cfg.vibe !== false;
+  const pin = !!S.cfg.pin?.hash;
+  $('#pinState').textContent = pin ? 'Attivo: l\'app chiede il PIN per aprirsi' : 'Non attivo: chiunque prenda il telefono può aprire l\'app';
+  $('#pinBtn').textContent = pin ? 'Cambia' : 'Imposta PIN';
+  $('#lockAfterRow').hidden = !pin; $('#lockNow').hidden = !pin;
+  $('#sLockAfter').value = String(toInt(S.cfg.lockAfter));
   const lb = S.cfg.lastBackup;
   const days = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
   $('#backupInfo').innerHTML = lb ? `Ultimo backup: <b>${days === 0 ? 'oggi' : days === 1 ? 'ieri' : days + ' giorni fa'}</b>.${days > 7 ? ' <span style="color:var(--warn)">Ti consiglio di farne uno nuovo.</span>' : ''}` : '<span style="color:var(--warn)">Nessun backup ancora.</span> I dati sono salvati solo su questo telefono: fai un backup ogni tanto.';

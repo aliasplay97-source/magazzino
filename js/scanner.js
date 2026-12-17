@@ -60,7 +60,7 @@ const Scanner = {
     $('#scanResult').innerHTML = ''; $('#scanResult').className = 'scanresult';
     $('#scanMsg').textContent = 'Avvio della fotocamera…';
     $('#scanFrame').classList.toggle('square', !!this.opts.square);
-    history.pushState({ scanner: 1 }, '');
+    Layers.open();
     need('zxing').catch(() => {});
     await this.start();
   },
@@ -135,12 +135,17 @@ const Scanner = {
     const f = $('#scanFrame'); f.classList.add('hit'); setTimeout(() => f.classList.remove('hit'), 500);
     let res = null;
     try { res = await this.opts.onCode(code); } catch (e) { res = { ok: false, html: esc(e.message) }; feedback('err'); }
+    if (!this.opts) return; // chiusa durante la lettura
     if (res?.html !== undefined) { const r = $('#scanResult'); r.innerHTML = res.html; r.className = 'scanresult ' + (res.ok === false ? 'bad' : 'ok'); }
     if (!this.opts.continuous || res?.close) this.close();
   },
 
   async photo() {
-    const file = await pickPhoto(true); if (!file) return;
+    // libera la fotocamera: su iPhone non può essere usata insieme allo scatto
+    this.stopStream();
+    const file = await pickPhoto(true);
+    if ($('#scanner').hidden) return;
+    if (!file) { this.start(); return; }
     $('#scanMsg').textContent = 'Lettura della foto…';
     try {
       const code = await decodeImageFile(file);
@@ -149,6 +154,7 @@ const Scanner = {
       $('#scanMsg').textContent = 'Inquadra il codice a barre o il QR';
       await this.hit(code);
     } catch (e) { $('#scanMsg').textContent = e.message; }
+    if (!$('#scanner').hidden && !this.stream) this.start();
   },
 
   async toggleTorch() {
@@ -166,20 +172,20 @@ const Scanner = {
     const v = $('#scanVideo'); if (v) v.srcObject = null;
   },
 
-  close(fromHistory) {
+  close(fromPop) {
     if ($('#scanner').hidden) return;
     this.stopStream();
     $('#scanner').hidden = true;
     if (!sheetStack.length) document.body.style.overflow = '';
-    const cb = this.opts?.onClose; this.opts = null; cb?.();
-    if (!fromHistory && history.state?.scanner) history.back();
+    const cb = this.opts?.onClose; this.opts = null;
+    Layers.closed(fromPop);
+    cb?.();
   },
 };
 $('#scanClose').onclick = () => Scanner.close();
 $('#scanTorch').onclick = () => Scanner.toggleTorch();
 $('#scanFlip').onclick = () => Scanner.flip();
 $('#scanPhoto').onclick = () => Scanner.photo();
-addEventListener('popstate', () => { if (!$('#scanner').hidden) Scanner.close(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && Scanner.stream) Scanner.close(); });
 
 /* Lettura di un solo codice (per i moduli): fotocamera, si chiude da sola */

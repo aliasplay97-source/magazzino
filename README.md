@@ -25,7 +25,8 @@ Gestionale di magazzino che si installa sul telefono. Non serve Claude, non serv
   - valore del magazzino.
 - **Storico** di tutti i movimenti, con ricerca, filtri ed esportazione in CSV.
 - **Shopify**: importa il CSV di prodotti esportato da Shopify (con varianti, codici, prezzi, quantità e foto) e crea il CSV da reimportare in Shopify.
-- **Backup**: un unico file con tutto il magazzino, foto comprese. Si può mandare su WhatsApp o per email e aprire su un altro telefono.
+- **Backup** protetto da password: un unico file cifrato con tutto il magazzino, foto comprese. Si può mandare su WhatsApp o per email e aprire su un altro telefono solo conoscendo la password.
+- **Blocco con PIN**: l'app chiede il PIN ogni volta che si riapre, oppure dopo 1, 5 o 15 minuti fuori dall'app.
 - Funziona **offline**, ha il **tema scuro** automatico e si **installa** sulla schermata Home.
 
 ## Metterla online (una volta sola)
@@ -52,13 +53,20 @@ Vanno bene anche Cloudflare Pages, Vercel o qualunque hosting che serva file sta
 
 ## Passarla ad altri
 
-Manda il link (in **Altro → Condividi link**). Ognuno avrà il **suo** magazzino sul proprio telefono.
+Manda il link (in **Altro → Condividi link**): `https://aliasplay97-source.github.io/magazzino/`. Ognuno avrà il **suo** magazzino, vuoto, sul proprio telefono. Nessuno vede i dati degli altri.
 
-Per dare a qualcuno anche i tuoi prodotti: **Altro → Salva backup**, mandagli il file, e lui lo apre con **Altro → Apri backup**. Può scegliere *Sostituisci* oppure *Unisci*.
+Per dare a qualcuno anche i tuoi prodotti:
+1. **Altro → Salva backup**, lascia attivo *Proteggi con una password* e scegline una.
+2. Tocca **Invia a qualcuno** e scegli WhatsApp, email o AirDrop.
+3. Comunica la password **a voce o con un altro mezzo**, non nello stesso messaggio del file.
+4. L'altra persona apre l'app, va in **Altro → Apri backup**, sceglie il file e inserisce la password. Può scegliere *Sostituisci* oppure *Unisci*.
 
-## Dove sono i dati
+## Dove sono i dati e chi può leggerli
 
-Tutto resta **sul telefono**, nell'archivio del browser: niente viene inviato a internet.
+- Tutto resta **sul telefono**, nell'archivio del browser: niente viene inviato a internet. Su GitHub c'è solo il codice dell'app, nessun dato.
+- **Blocco con PIN** (Altro → Privacy e sicurezza): chi prende in mano il telefono non apre l'app senza PIN. Il PIN non viene salvato, solo una sua impronta; dopo 5 errori l'app fa aspettare sempre di più. Se lo dimentichi l'unica strada è cancellare il magazzino del telefono e ripristinare un backup.
+- **Backup con password**: il file è cifrato con AES-256. Senza password non si legge, nemmeno se finisce nelle mani sbagliate. La password non si può recuperare.
+- Il PIN e la password restano tuoi: il backup non porta con sé il PIN, e chi ripristina tiene il proprio.
 
 Fai un **backup ogni tanto**: l'app te lo ricorda. Lo stesso vale prima di cambiare telefono o di cancellare i dati del browser.
 
@@ -75,7 +83,7 @@ Le foto scattate con l'app non viaggiano nel CSV: in Shopify vanno caricate dall
 ```
 index.html            pagina dell'app
 css/app.css           grafica
-js/                   logica (archivio, scanner, cassa, prodotti, report, Shopify)
+js/                   logica (archivio, scanner, cassa, prodotti, report, Shopify, blocco PIN)
 vendor/               librerie incluse: ZXing (lettura codici), bwip-js (generazione codici), jsPDF (PDF)
 fonts/inter.woff2     carattere Inter
 sw.js                 funzionamento offline

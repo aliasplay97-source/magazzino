@@ -38,7 +38,8 @@ $('#pendReview').addEventListener('click', pendingSheet);
 
 /* ---------- REPORT ---------- */
 const RP = { days: 7 };
-function salesIn(from, to) { return [...S.moves.values()].filter((m) => m.type === 'sale' && !m.u && m.at >= from && m.at < to); }
+// vendite al netto dei resi (un reso ha variazione positiva, quindi sottrae da incasso e pezzi)
+function salesIn(from, to) { return [...S.moves.values()].filter((m) => (m.type === 'sale' || m.type === 'return') && !m.u && m.at >= from && m.at < to); }
 function renderReport() {
   $$('#rPeriod .chip').forEach((c) => c.setAttribute('aria-pressed', String(+c.dataset.p === RP.days)));
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
@@ -47,12 +48,12 @@ function renderReport() {
   const rev = (a) => a.reduce((s, m) => s + -m.ch * m.pr, 0);
   const pcs = (a) => a.reduce((s, m) => s - m.ch, 0);
   const margin = (a) => a.reduce((s, m) => s + -m.ch * (m.pr - (m.co || 0)), 0);
-  const tickets = (a) => new Set(a.map((m) => m.sale || m.id)).size;
+  const tickets = (a) => new Set(a.filter((m) => m.type === 'sale').map((m) => m.sale || m.id)).size;
   const delta = (a, b) => { if (!b) return ''; const d = ((a - b) / b) * 100; return `<small style="color:${d >= 0 ? 'var(--load)' : 'var(--sale)'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}% vs periodo prima</small>`; };
   const R = rev(cur), T = tickets(cur);
   const hasCost = cur.some((m) => m.co);
   $('#rKpis').innerHTML = [
-    ['Incasso', money(R), delta(R, rev(prev)) || '<small>&nbsp;</small>'],
+    ['Incasso netto', money(R), delta(R, rev(prev)) || '<small>&nbsp;</small>'],
     ['Pezzi venduti', num(pcs(cur)), delta(pcs(cur), pcs(prev)) || '<small>&nbsp;</small>'],
     ['Margine lordo', hasCost ? money(margin(cur)) : '—', `<small>${hasCost && R ? ((margin(cur) / R) * 100).toFixed(0) + '% sull\'incasso' : 'inserisci i costi nei prodotti'}</small>`],
     ['Scontrino medio', T ? money(R / T) : '—', `<small>${num(T)} vendite</small>`],
@@ -67,14 +68,14 @@ function renderReport() {
   let shown = buckets;
   if (hourly) { const nz = buckets.filter((b) => b.v); const a = Math.min(8, ...nz.map((b) => b.k)), z = Math.max(20, ...nz.map((b) => b.k)); shown = buckets.slice(a, z + 1); }
   $('#rChart').innerHTML = `<div class="row" style="margin-bottom:10px"><h3 class="grow">${hourly ? 'Incasso per ora' : 'Incasso giornaliero'}</h3><span class="muted small num">${money(R)}</span></div>
-    ${R ? barChart(shown, hourly) : '<div class="empty" style="padding:24px">Nessuna vendita nel periodo</div>'}
-    ${R ? `<details class="help" style="margin-top:8px"><summary>Mostra come tabella</summary><div class="list" style="margin-top:8px">${shown.filter((b) => b.v).map((b) => `<div class="mv"><span class="grow">${esc(hourly ? b.lbl + ':00' : (b.w + ' ' + b.lbl))}</span><b class="num">${money(b.v)}</b></div>`).join('')}</div></details>` : ''}`;
+    ${R > 0 ? barChart(shown, hourly) : '<div class="empty" style="padding:24px">Nessuna vendita nel periodo</div>'}
+    ${R > 0 ? `<details class="help" style="margin-top:8px"><summary>Mostra come tabella</summary><div class="list" style="margin-top:8px">${shown.filter((b) => b.v).map((b) => `<div class="mv"><span class="grow">${esc(hourly ? b.lbl + ':00' : (b.w + ' ' + b.lbl))}</span><b class="num">${money(b.v)}</b></div>`).join('')}</div></details>` : ''}`;
   bindChart($('#rChart'), shown, hourly);
 
   // più venduti
   const by = new Map();
   for (const m of cur) { const x = by.get(m.vid) || { t: m.t, pid: m.pid, vid: m.vid, q: 0, r: 0 }; x.q += -m.ch; x.r += -m.ch * m.pr; by.set(m.vid, x); }
-  const top = [...by.values()].sort((a, b) => b.r - a.r).slice(0, 8);
+  const top = [...by.values()].filter((x) => x.q > 0).sort((a, b) => b.r - a.r).slice(0, 8);
   const maxR = top[0]?.r || 1;
   $('#rTop').innerHTML = `<h3 style="margin-bottom:6px">Più venduti</h3>${top.length ? top.map((x) => `<div class="rank"><div class="grow"><div class="row"><span class="grow small" style="font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.t)}</span><span class="small num">${money(x.r)}</span></div>
     <div class="row"><div class="meter grow"><i style="width:${Math.max(3, (x.r / maxR) * 100)}%"></i></div><span class="tiny muted num" style="min-width:48px;text-align:right">${num(x.q)} pz</span></div></div></div>`).join('') : '<div class="muted small">Nessuna vendita nel periodo</div>'}`;
@@ -115,7 +116,7 @@ function barChart(data, hourly) {
   for (let v = 0; v <= top + 1e-9; v += step) g += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${shortMoney(v)}</text>`;
   const every = Math.ceil(data.length / (hourly ? 7 : 6));
   const bars = data.map((d, i) => {
-    const x = L + i * bw + gap / 2, h = (d.v / top) * ph, r = Math.min(4, w / 2, h);
+    const x = L + i * bw + gap / 2, h = (Math.max(0, d.v) / top) * ph, r = Math.min(4, w / 2, h);
     const yy = T + ph - h;
     const path = h > 0 ? `M${x},${T + ph}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + w - r}Q${x + w},${yy} ${x + w},${yy + r}V${T + ph}Z` : '';
     const lab = i % every === 0 || i === data.length - 1 ? `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${esc(hourly ? d.lbl : d.lbl.replace('.', ''))}</text>` : '';
@@ -155,7 +156,7 @@ function renderMoves() {
   for (const m of list) { const k = dayKey(new Date(m.at)); if (!days.has(k)) days.set(k, []); days.get(k).push(m); }
   let html = '';
   for (const [k, items] of days) {
-    const inc = items.filter((m) => m.type === 'sale' && !m.u).reduce((s, m) => s + -m.ch * m.pr, 0);
+    const inc = items.filter((m) => (m.type === 'sale' || m.type === 'return') && !m.u).reduce((s, m) => s + -m.ch * m.pr, 0);
     const lbl = new Date(k + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
     html += `<div class="dayhead"><span>${esc(lbl)}</span>${inc ? `<span class="num">${money(inc)}</span>` : ''}</div><div class="list">${items.map(mvRow).join('')}</div>`;
   }
