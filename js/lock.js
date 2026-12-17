@@ -6,7 +6,7 @@
  */
 const Lock = {
   locked: false, entry: '', hiddenAt: 0, busy: false,
-  enabled() { return !!(S.cfg.pin && S.cfg.pin.hash); },
+  enabled() { return !!(S.cfg.pin && S.cfg.pin.hash) && (typeof Auth === 'undefined' || Auth.logged()); },
   fails() { return toInt(pref('pinfails') || 0); },
   waitUntil() { return toInt(pref('pinwait') || 0); },
 

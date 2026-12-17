@@ -49,19 +49,36 @@ Vanno bene anche Cloudflare Pages, Vercel o qualunque hosting che serva file sta
 - **Android (Chrome):** apri il link, poi menu **⋮ → Installa app**. In alternativa vai in **Altro → Installa app** dentro l'app.
 - **iPhone (Safari):** apri il link, tocca **Condividi → Aggiungi alla schermata Home**.
 
-## Passarla ad altri
+## Il negozio online
 
-Manda il link (in **Altro → Condividi link**): `https://aliasplay97-source.github.io/magazzino/`. Ognuno avrà il **suo** magazzino, vuoto, sul proprio telefono. Nessuno vede i dati degli altri.
+Chi apre `https://aliasplay97-source.github.io/magazzino/` arriva al **negozio online**: l'insegna, la porta, e dentro il negozio in 2D.
+Il cliente muove un personaggio tra gli scaffali (tocca il pavimento per camminare, tocca uno scaffale per vedere i prodotti), mette i prodotti nel cestino e va alla **cassa**, dove può mandare l'ordine su WhatsApp.
 
-Per dare a qualcuno anche i tuoi prodotti:
+- Vede **solo i prodotti che segni "In vendita nel negozio online"** (nella scheda del prodotto o nel modulo di modifica).
+- Ogni prodotto compare **una volta sola**: mai quantità, costi, codici o note. Le varianti esaurite non si vedono; un prodotto esaurito sparisce.
+- Lo scaffale lo sceglie l'app dalla categoria (Collane, Bracciali, Profumi, Orologi, Borse…); puoi cambiarlo nel modulo del prodotto.
+
+**Collegare il negozio (una volta sola, dal telefono del proprietario):** Altro → Negozio online → **Collega il negozio**. Serve un *token* GitHub: le istruzioni passo passo sono lì. Da quel momento, ogni volta che salvi, il negozio online si aggiorna da solo (entro un minuto).
+
+## Accesso proprietario
+
+Il gestionale (cassa, scansione, magazzino, report) è protetto da nome utente e password. Dal negozio: **Accesso proprietario** in basso.
+
+- Primo accesso: nome utente `eldra`, password `root1`. L'app chiede subito di sceglierne una nuova: quella iniziale smette di valere.
+- Per cambiarli: Altro → Accesso proprietario → **Cambia credenziali**. **Esci** riporta al negozio.
+- La password non si può recuperare: se la dimentichi, l'unica strada è cancellare il magazzino del telefono e ripristinare un backup.
+
+## Passare il magazzino a un altro telefono
+
 1. **Altro → Salva backup**, lascia attivo *Proteggi con una password* e scegline una.
 2. Tocca **Invia a qualcuno** e scegli WhatsApp, email o AirDrop.
 3. Comunica la password **a voce o con un altro mezzo**, non nello stesso messaggio del file.
-4. L'altra persona apre l'app, va in **Altro → Apri backup**, sceglie il file e inserisce la password. Può scegliere *Sostituisci* oppure *Unisci*.
+4. Sull'altro telefono: Accesso proprietario → **Altro → Apri backup**, scegli il file e inserisci la password.
 
 ## Dove sono i dati e chi può leggerli
 
-- Tutto resta **sul telefono**, nell'archivio del browser: niente viene inviato a internet. Su GitHub c'è solo il codice dell'app, nessun dato.
+- Il magazzino resta **sul telefono**, nell'archivio del browser. Su GitHub ci sono il codice dell'app e il file del negozio online (`catalogo.json` con foto, nomi, prezzi e varianti dei prodotti in vendita): nient'altro.
+- Il token GitHub e la password restano solo sul telefono del proprietario e non finiscono nei backup.
 - **Blocco con PIN** (Altro → Privacy e sicurezza): chi prende in mano il telefono non apre l'app senza PIN. Il PIN non viene salvato, solo una sua impronta; dopo 5 errori l'app fa aspettare sempre di più. Se lo dimentichi l'unica strada è cancellare il magazzino del telefono e ripristinare un backup.
 - **Backup con password**: il file è cifrato con AES-256. Senza password non si legge, nemmeno se finisce nelle mani sbagliate. La password non si può recuperare.
 - Il PIN e la password restano tuoi: il backup non porta con sé il PIN, e chi ripristina tiene il proprio.
@@ -79,13 +96,15 @@ Le foto scattate con l'app non viaggiano nel CSV: in Shopify vanno caricate dall
 ## Struttura dei file
 
 ```
-index.html            pagina dell'app
+index.html            gestionale (con accesso)
+negozio.html          negozio online in 2D per i clienti
+catalogo.json         prodotti del negozio online (lo scrive il gestionale)
 css/app.css           grafica
-js/                   logica (archivio, scanner, cassa, prodotti, report, Shopify, blocco PIN)
+js/                   logica (archivio, scanner, cassa, prodotti, report, Shopify, PIN, accesso, negozio)
 vendor/               librerie incluse: ZXing (lettura codici), bwip-js (generazione codici), jsPDF (PDF)
 fonts/inter.woff2     carattere Inter
 sw.js                 funzionamento offline
 manifest.webmanifest  installazione come app
 ```
 
-Librerie open source: ZXing (Apache 2.0), bwip-js (MIT), jsPDF (MIT), Inter (SIL OFL).
+Librerie open source: ZXing (Apache 2.0), bwip-js (MIT), jsPDF (MIT), Inter e Cormorant Garamond (SIL OFL).

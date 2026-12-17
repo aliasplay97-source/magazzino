@@ -1,11 +1,11 @@
 /* Funzionamento offline: l'app resta disponibile anche senza connessione.
  * Prima prova la rete (così arrivano subito gli aggiornamenti); se la rete manca o è lenta usa la copia salvata. */
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const CACHE = 'magazzino-v' + VERSION;
 const V = '?v=' + VERSION;
 const CORE = [
-  './', 'manifest.webmanifest', 'css/app.css' + V, 'fonts/inter.woff2',
-  ...['core', 'store', 'scanner', 'codes', 'app', 'products', 'views', 'io', 'lock', 'main'].map((f) => `js/${f}.js${V}`),
+  './', 'negozio.html', 'manifest.webmanifest', 'css/app.css' + V, 'css/shop.css' + V, 'fonts/inter.woff2', 'fonts/cormorant.woff2',
+  ...['core', 'store', 'zones', 'scanner', 'codes', 'app', 'products', 'views', 'io', 'lock', 'auth', 'publish', 'main', 'shop'].map((f) => `js/${f}.js${V}`),
   'vendor/zxing.min.js', 'vendor/bwip-js.min.js', 'vendor/jspdf.umd.min.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
@@ -21,12 +21,14 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   const nav = req.mode === 'navigate';
-  const key = nav ? './' : req;
+  // pagine: una copia per pagina; catalogo: una sola copia, senza il parametro anti-cache
+  const page = url.pathname.endsWith('/negozio.html') ? 'negozio.html' : './';
+  const key = nav ? page : url.pathname.endsWith('/catalogo.json') ? url.origin + url.pathname : req;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const hit = await cache.match(key, { ignoreSearch: nav });
+    const hit = await cache.match(key, { ignoreSearch: nav || typeof key === 'string' });
     const net = fetch(req).then((r) => { if (r.ok && r.type === 'basic') cache.put(key, r.clone()); return r; });
-    if (!hit) return net.catch(() => (nav ? cache.match('./') : Response.error()));
+    if (!hit) return net.catch(async () => (nav ? (await cache.match(page)) || cache.match('./') : Response.error()));
     // con la copia pronta, aspetta la rete al massimo 4 secondi
     const timeout = new Promise((r) => setTimeout(() => r(hit), 4000));
     e.waitUntil(net.catch(() => {}));

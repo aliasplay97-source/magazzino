@@ -22,6 +22,7 @@ function renderProducts() {
   if (PV.cat) list = list.filter((p) => p.cat === PV.cat);
   if (PV.f === 'low') list = list.filter((p) => p.variants.some((v) => v.qty > 0 && v.qty <= minOf(v)));
   if (PV.f === 'out') list = list.filter((p) => p.variants.some((v) => v.qty <= 0));
+  if (PV.f === 'pub') list = list.filter((p) => p.pub);
   const sorters = {
     name: (a, b) => a.title.localeCompare(b.title, 'it'),
     stock: (a, b) => Math.min(...a.variants.map((v) => v.qty)) - Math.min(...b.variants.map((v) => v.qty)),
@@ -41,7 +42,7 @@ function renderProducts() {
     const outN = p.variants.filter((v) => v.qty <= 0).length;
     const tot = totalQty(p);
     return `<button class="prow" data-id="${esc(p.id)}" type="button">${thumbHtml(p, null)}
-      <div class="grow"><div class="t">${esc(p.title)}</div>
+      <div class="grow"><div class="t">${esc(p.title)}${p.pub ? ' <span class="tag pub">online</span>' : ''}</div>
         <div class="s">${priceRange(p)}${p.cat ? ' · ' + esc(p.cat) : ''}${many ? ` · ${p.variants.length} varianti` : p.variants[0].barcode ? ' · <span class="mono">' + esc(p.variants[0].barcode) + '</span>' : ''}</div>
         ${many ? `<div class="vs">${p.variants.slice(0, 8).map((v) => `<span class="vchip ${v.qty <= 0 ? 'out' : ''}">${esc(vLabel(v) || '—')}${stockPill(v)}</span>`).join('')}${p.variants.length > 8 ? `<span class="vchip">+${p.variants.length - 8}</span>` : ''}</div>` : ''}
         ${outN && many ? `<div class="tiny" style="color:var(--sale);font-weight:650;margin-top:6px">${outN === 1 ? '1 variante esaurita' : outN + ' varianti esaurite'}</div>` : ''}
@@ -82,6 +83,8 @@ function productSheet(id) {
           <button class="iconbtn" data-q="1" data-vq="${esc(v.id)}" type="button" aria-label="Aggiungi uno" style="color:var(--load)">+</button></div>`).join('')}
       </div>
       <p class="tiny muted" style="margin-top:-4px">− vende un pezzo, + ne carica uno. Tocca una riga per codici, etichetta e storico.</p>
+      <div class="card row pubrow"><div class="grow"><b>Negozio online</b><div class="tiny muted">${p.pub ? `In vendita · ${esc(ZONE_BY_ID[zoneOf(p)].name)}${tot > 0 ? '' : ' · <span style="color:var(--sale)">non visibile: esaurito</span>'}` : 'Non in vendita online'}</div></div>
+        <label class="toggle" aria-label="In vendita online"><input type="checkbox" id="psPub" ${p.pub ? 'checked' : ''}></label></div>
       <div class="two"><button class="btn" id="psEdit" type="button">${ICON.edit}Modifica</button><button class="btn" id="psLabels" type="button">${ICON.tag}Etichette</button></div>
       <div class="two"><button class="btn" id="psDup" type="button">${ICON.copy}Duplica</button><button class="btn danger" id="psDel" type="button">${ICON.trash}Elimina</button></div>
       ${p.notes ? `<div class="note">${esc(p.notes)}</div>` : ''}
@@ -98,6 +101,10 @@ function productSheet(id) {
     };
   });
   bindUndo(el, () => productSheet(id));
+  el.querySelector('#psPub').onchange = (e) => {
+    setProduct({ ...p, pub: e.target.checked, upd: Date.now() }, `${e.target.checked ? 'Messo in vendita online' : 'Tolto dal negozio online'}: ${p.title}`);
+    toast(e.target.checked ? 'In vendita nel negozio online' : 'Tolto dal negozio online', 'ok'); productSheet(id); render();
+  };
   el.querySelector('#psEdit').onclick = () => editProduct(id);
   el.querySelector('#psLabels').onclick = () => labelsDialog(p.variants.map((v) => ({ p, v })));
   el.querySelector('#psDup').onclick = () => { sh.close(); editProduct(null, { from: p }); };
@@ -166,7 +173,7 @@ function editProduct(id, preset = {}) {
     base.variants = base.variants.map((v) => ({ ...v, id: uid(), barcode: '', sku: '', qty: 0 }));
   }
   const D = {
-    id, title: base.title, cat: base.cat, vendor: base.vendor, notes: base.notes, img: base.img, handle: base.handle || '',
+    id, title: base.title, cat: base.cat, vendor: base.vendor, notes: base.notes, img: base.img, handle: base.handle || '', pub: !!base.pub, zone: base.zone || '',
     options: base.options.map((name, i) => ({ name, values: [...new Set(base.variants.map((v) => v.opts[i]).filter(Boolean))] })),
     variants: base.variants.map((v) => ({ ...v, isNew: !id, init: !id ? v.qty || 0 : 0 })),
     defPrice: base.variants[0]?.price || 0, defCost: base.variants[0]?.cost || 0,
@@ -260,6 +267,13 @@ function editProduct(id, preset = {}) {
         <div class="stack" style="gap:8px">${D.variants.map((v, i) => `<details class="vcard" data-vc="${i}" ${openIdx.has(i) ? 'open' : ''}><summary>${ICON.chev}${v.img ? `<img class="thumb sm" src="${esc(imgSrc(v.img))}" alt="">` : ''}<div class="grow"><b>${esc(vLabel(v))}</b><div class="tiny muted">${money(v.price)} · ${v.isNew ? (v.init ? v.init + ' pz iniziali' : 'nuova') : num(v.qty) + ' pz'}${v.barcode ? ' · ' + esc(v.barcode) : ''}</div></div>${v.isNew ? '<span class="tag load">nuova</span>' : ''}</summary>
           <div class="vbody">${variantFields(v, i, false)}</div></details>`).join('')}</div>`}
 
+      <div class="section-title">Negozio online</div>
+      <div class="optbox">
+        <label class="toggle"><input type="checkbox" id="fPub" ${D.pub ? 'checked' : ''}><span>In vendita nel negozio online</span></label>
+        <label class="field"><span>Dove si trova nel negozio</span><select id="fZone"><option value="">Automatico: ${esc(ZONE_BY_ID[zoneOf({ cat: D.cat, title: D.title })].name)}</option>${SHOP_ZONES.map((z) => `<option value="${z.id}" ${D.zone === z.id ? 'selected' : ''}>${esc(z.name)}</option>`).join('')}</select></label>
+        <p class="tiny muted">I clienti vedono foto, nome, prezzo e le varianti disponibili, una volta sola: mai le quantità, i costi o le note.</p>
+      </div>
+
       <label class="field"><span>Note</span><textarea id="fNotes" placeholder="Materiali, misure, note interne…">${esc(D.notes)}</textarea></label>
       <button class="btn primary xl block" id="fSave2" type="button">${id ? 'Conferma modifiche' : 'Crea prodotto'}</button>
       ${S.cfg.save === 'manual' ? '<p class="tiny muted center" style="margin-top:-4px">Dopo la conferma, ricorda di premere <b>Salva</b> in alto per scriverlo nell\'archivio.</p>' : ''}`;
@@ -268,7 +282,7 @@ function editProduct(id, preset = {}) {
 
   function readTop() {
     const g = (s) => body.querySelector(s);
-    if (g('#fTitle')) { D.title = g('#fTitle').value; D.cat = g('#fCat').value; D.vendor = g('#fVend').value; D.notes = g('#fNotes').value; }
+    if (g('#fTitle')) { D.title = g('#fTitle').value; D.cat = g('#fCat').value; D.vendor = g('#fVend').value; D.notes = g('#fNotes').value; D.pub = g('#fPub').checked; D.zone = g('#fZone').value; }
   }
   const openSet = () => new Set($$('details.vcard[open]', body).map((d) => +d.dataset.vc));
 
@@ -277,6 +291,7 @@ function editProduct(id, preset = {}) {
     body.querySelector('#fGal').onclick = async () => { readTop(); const k = await choosePhoto(false); if (k) { D.img = k; draw(openSet()); } };
     body.querySelector('#fImgDel') && (body.querySelector('#fImgDel').onclick = () => { readTop(); D.img = ''; draw(openSet()); });
     ['#fTitle', '#fCat', '#fVend', '#fNotes'].forEach((s) => body.querySelector(s).addEventListener('input', readTop));
+    ['#fPub', '#fZone'].forEach((s) => body.querySelector(s).addEventListener('change', () => { dirty = true; readTop(); }));
     $$('[data-vf]', body).forEach((inp) => inp.addEventListener('input', () => {
       const v = D.variants[+inp.dataset.i], f = inp.dataset.vf;
       if (f === 'price' || f === 'cost') v[f] = Math.max(0, toNum(inp.value));
@@ -370,7 +385,7 @@ function editProduct(id, preset = {}) {
       if (old.img && old.img !== D.img) dropImage(old.img);
       for (const ov of old.variants) { const nv = variants.find((x) => x.id === ov.id); if (ov.img && (!nv || nv.img !== ov.img)) dropImage(ov.img); }
     }
-    const np = normProduct({ ...(old || {}), id: pid, title: D.title.trim(), cat: D.cat.trim(), vendor: D.vendor.trim(), notes: D.notes.trim(), img: D.img, handle: D.handle,
+    const np = normProduct({ ...(old || {}), id: pid, title: D.title.trim(), cat: D.cat.trim(), vendor: D.vendor.trim(), notes: D.notes.trim(), img: D.img, handle: D.handle, pub: D.pub, zone: D.zone,
       options: D.options.map((o) => o.name.trim()), variants, created: old?.created || Date.now() });
     saved = true;
     setProduct(np, `${id ? 'Modificato' : 'Nuovo prodotto'}: ${np.title}`);

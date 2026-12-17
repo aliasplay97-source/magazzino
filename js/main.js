@@ -39,7 +39,7 @@ addEventListener('store:change', () => {
 
 // lettore esterno: funziona da qualunque schermata
 Wedge.onCode = async (code) => {
-  if (Lock.locked || !$('#scanner').hidden) return;
+  if (Lock.locked || !$('#auth').hidden || !$('#scanner').hidden) return;
   const top = sheetStack[sheetStack.length - 1];
   if (top?.form) { feedback('err'); toast('Chiudi la scheda aperta prima di leggere un codice', 'bad'); return; }
   if (sheetStack.length) await closeAllSheets();
@@ -63,6 +63,9 @@ addEventListener('beforeunload', (e) => { if (pendingCount()) { writeDraft(); e.
 document.addEventListener('visibilitychange', () => { if (document.hidden && pendingCount()) { if (S.cfg.save === 'auto') commit().catch(() => writeDraft()); else writeDraft(); } });
 
 async function boot() {
+  // chi non ha fatto l'accesso va al negozio online (il gestionale si apre con ?accedi)
+  let hasSid = false; try { hasSid = !!localStorage.getItem('mg_sid'); } catch { /* */ }
+  if (!hasSid && !/[?&]accedi\b/.test(location.search)) { location.replace('negozio.html'); return; }
   UI.mode = MODES[pref('mode')] ? pref('mode') : 'sale';
   UI.instant = pref('instant') !== '0';
   const lf = pref('lfmt'), lc = pref('lcode'); if (lf) $('#lFmt').value = lf; if (lc) $('#lCode').value = lc;
@@ -75,7 +78,9 @@ async function boot() {
     return;
   }
   applyTheme();
-  if (Lock.enabled()) Lock.show();
+  const how = await Auth.gate();
+  if (/[?&]accedi\b/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash);
+  if (how === 'session' && Lock.enabled()) Lock.show();
   const restored = await applyDraft();
   route();
   if (restored && S.cfg.save === 'auto') { await commit().catch(() => {}); render(); }
@@ -83,6 +88,7 @@ async function boot() {
   // chiede al browser di non cancellare l'archivio quando manca spazio
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* */ }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  schedulePublish(4000); // se il negozio online è rimasto indietro
   // promemoria backup
   if (S.products.size && (!S.cfg.lastBackup || Date.now() - S.cfg.lastBackup > 14 * 864e5) && !sessionStorage.getItem('mg_bk')) {
     sessionStorage.setItem('mg_bk', '1');

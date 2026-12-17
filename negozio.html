@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1c1915">
+<title>ELDRA Milano · Negozio</title>
+<meta name="description" content="Entra nel negozio ELDRA Milano: bigiotteria, incisioni e accessori.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/shop.css?v=1.2.0">
+</head>
+<body>
+<canvas id="cv" aria-label="Il negozio: tocca il pavimento per camminare, tocca uno scaffale per vedere i prodotti"></canvas>
+
+<header class="bar" id="bar" hidden>
+  <button class="brandpill" id="exitBtn" type="button" aria-label="Esci dal negozio"><span class="bw" data-sign="name">ELDRA</span><span class="bc" data-sign="city">Milano</span></button>
+  <div class="sp"></div>
+  <button class="ib" id="listBtn" type="button" aria-label="Tutti i prodotti"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+  <button class="ib" id="cartBtn" type="button" aria-label="Cestino"><svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><b id="cartN" hidden>0</b></button>
+</header>
+
+<div class="hint" id="hint" hidden></div>
+
+<section class="welcome" id="welcome">
+  <div class="facade">
+    <div class="sign">
+      <div class="left"><div class="sw" data-sign="name">ELDRA</div><div class="st" data-sign="tagline">Bigiotteria · Incisioni · Accessori</div></div>
+      <div class="right"><div class="sc" data-sign="city">Milano</div><div class="sl"></div><div class="sb" data-sign="by">by Luke4316</div></div>
+    </div>
+    <div class="doorframe">
+      <div class="pane wide"><div class="glow"></div><div class="tinsel"></div></div>
+      <div class="pane"><div class="glow"></div><span class="neon">SALE</span><i class="handle"></i></div>
+      <button class="enter" id="enterBtn" type="button">Entra nel negozio</button>
+    </div>
+    <div class="step"></div>
+  </div>
+  <p class="wsub" id="wsub">Cammina tra gli scaffali e scegli i tuoi preferiti</p>
+  <a class="owner" href="index.html?accedi">Accesso proprietario</a>
+</section>
+
+<div class="scrim" id="scrim" hidden></div>
+<section class="panel" id="panel" hidden role="dialog" aria-modal="true"><div class="grab"></div><div id="pbody"></div></section>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/zones.js?v=1.2.0"></script>
+<script src="js/shop.js?v=1.2.0"></script>
+</body>
+</html>

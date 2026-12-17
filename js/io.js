@@ -204,6 +204,8 @@ async function renderAltro() {
   $('#sStore').value = S.cfg.store || ''; $('#sCur').value = S.cfg.cur || 'EUR'; $('#sMin').value = S.cfg.min ?? 2; $('#sPrefix').value = S.cfg.prefix || '200';
   $('#sSave').value = S.cfg.save || 'auto'; $('#sTheme').value = S.cfg.theme || '';
   $('#sNeg').checked = !!S.cfg.neg; $('#sSound').checked = S.cfg.sound !== false; $('#sVibe').checked = S.cfg.vibe !== false;
+  $('#authUser').textContent = S.cfg.auth?.user || '—';
+  renderPubState();
   const pin = !!S.cfg.pin?.hash;
   $('#pinState').textContent = pin ? 'Attivo: l\'app chiede il PIN per aprirsi' : 'Non attivo: chiunque prenda il telefono può aprire l\'app';
   $('#pinBtn').textContent = pin ? 'Cambia' : 'Imposta PIN';
@@ -214,7 +216,7 @@ async function renderAltro() {
   $('#backupInfo').innerHTML = lb ? `Ultimo backup: <b>${days === 0 ? 'oggi' : days === 1 ? 'ieri' : days + ' giorni fa'}</b>.${days > 7 ? ' <span style="color:var(--warn)">Ti consiglio di farne uno nuovo.</span>' : ''}` : '<span style="color:var(--warn)">Nessun backup ancora.</span> I dati sono salvati solo su questo telefono: fai un backup ogni tanto.';
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   $('#installBtn').hidden = !!standalone;
-  $('#installText').textContent = standalone ? 'L\'app è installata. Puoi mandare il link a chi vuoi: ognuno avrà il suo magazzino sul proprio telefono.' : 'Aggiungi l\'app alla schermata Home: si apre a tutto schermo e funziona anche senza internet.';
+  $('#installText').textContent = standalone ? 'L\'app è installata. Con “Condividi link” mandi ai clienti il link del negozio online.' : 'Aggiungi l\'app alla schermata Home: si apre a tutto schermo e funziona anche senza internet.';
   let info = `Magazzino ${APP_VERSION}`;
   try {
     const est = await navigator.storage?.estimate?.();
@@ -245,7 +247,7 @@ $('#installBtn').addEventListener('click', async () => {
     <p class="tiny muted">Una volta installata, l'app ha la sua icona, si apre a tutto schermo e funziona anche offline.</p></div>`);
 });
 $('#shareApp').addEventListener('click', async () => {
-  const url = location.href.split('#')[0];
-  if (navigator.share) { try { await navigator.share({ title: 'Magazzino', text: 'Gestionale di magazzino per il telefono', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const url = new URL('negozio.html', location.href).href;
+  if (navigator.share) { try { await navigator.share({ title: `${SHOP_SIGN().name} ${SHOP_SIGN().city}`.trim(), text: 'Entra nel nostro negozio online', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('Link copiato', 'ok'); } catch { toast(esc(url)); }
 });

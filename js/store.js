@@ -6,6 +6,8 @@
  * Le modifiche in sospeso sono comunque tenute in una bozza, così non si perdono se il telefono chiude l'app.
  */
 
+// impostazioni che restano solo su questo telefono: mai nei backup
+const LOCAL_CFG = ['lastBackup', 'pin', 'lockAfter', 'auth', 'gh', 'pubHash', 'pubAt', 'cfgV'];
 const DEFAULT_CFG = { store: '', cur: 'EUR', min: 2, prefix: '200', neg: false, sound: true, vibe: true, save: 'auto', theme: '', lastBackup: 0, pin: null, lockAfter: 0 };
 const S = {
   db: null,
@@ -65,7 +67,7 @@ function normProduct(p) {
     price: toNum(v.price), cost: toNum(v.cost), qty: toInt(v.qty), min: v.min === undefined || v.min === '' ? null : toInt(v.min), loc: v.loc || '', img: v.img || '',
   }));
   return { id: p.id || uid(), title: p.title || 'Senza nome', cat: p.cat || '', vendor: p.vendor || '', notes: p.notes || '', handle: p.handle || '',
-    img: p.img || '', options: Array.isArray(p.options) ? p.options.slice(0, 3).map(String) : [], variants, created: p.created || Date.now(), upd: p.upd || Date.now() };
+    img: p.img || '', options: Array.isArray(p.options) ? p.options.slice(0, 3).map(String) : [], variants, pub: !!p.pub, zone: p.zone || '', created: p.created || Date.now(), upd: p.upd || Date.now() };
 }
 
 /* ---------- bozza delle modifiche in sospeso ---------- */
@@ -125,6 +127,7 @@ async function commit() {
     if (P.log.length) await writeDraft();
     S.lastSaved = Date.now();
     window.dispatchEvent(new Event('store:change'));
+    window.dispatchEvent(new Event('store:saved'));
     return n;
   })();
   try { return await committing; } finally { committing = null; }
@@ -279,7 +282,7 @@ async function exportArchive() {
   const keys = await reqP(st.getAllKeys()); const vals = await reqP(st.getAll());
   const used = new Set(); for (const p of S.products.values()) { if (p.img) used.add(p.img); p.variants.forEach((v) => v.img && used.add(v.img)); }
   for (let i = 0; i < keys.length; i++) if (used.has(keys[i])) images[keys[i]] = await blobToDataURL(vals[i]);
-  return { app: 'magazzino', v: 2, at: new Date().toISOString(), cfg: { ...S.cfg, lastBackup: undefined, pin: undefined, lockAfter: undefined }, products: [...S.products.values()], moves: [...S.moves.values()], images };
+  return { app: 'magazzino', v: 2, at: new Date().toISOString(), cfg: Object.fromEntries(Object.entries(S.cfg).filter(([k]) => !LOCAL_CFG.includes(k))), products: [...S.products.values()], moves: [...S.moves.values()], images };
 }
 async function importArchive(d, mode = 'replace') {
   if (!d || d.app !== 'magazzino' || !Array.isArray(d.products)) throw new Error('Questo file non è un backup di Magazzino');
@@ -291,7 +294,7 @@ async function importArchive(d, mode = 'replace') {
   for (const [k, b] of blobs) t.objectStore('images').put(b, k);
   for (const p of d.products) t.objectStore('products').put(normProduct(p));
   for (const m of d.moves || []) if (m && m.id) t.objectStore('moves').put(m);
-  if (d.cfg && mode === 'replace') t.objectStore('meta').put({ ...S.cfg, ...d.cfg, lastBackup: S.cfg.lastBackup, pin: S.cfg.pin || null, lockAfter: S.cfg.lockAfter ?? 0 }, 'cfg');
+  if (d.cfg && mode === 'replace') t.objectStore('meta').put({ ...S.cfg, ...Object.fromEntries(Object.entries(d.cfg).filter(([k]) => !LOCAL_CFG.includes(k))) }, 'cfg');
   await txDone(t);
   await loadAll();
   window.dispatchEvent(new Event('store:change'));

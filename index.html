@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=1.1.1">
+<link rel="stylesheet" href="css/app.css?v=1.2.0">
 </head>
 <body>
 <div id="app">
@@ -68,6 +68,7 @@
       <button class="chip" data-f="all" type="button">Tutti</button>
       <button class="chip" data-f="low" type="button">Sotto scorta</button>
       <button class="chip" data-f="out" type="button">Esauriti</button>
+      <button class="chip" data-f="pub" type="button">Online</button>
     </div>
     <div class="chips" id="pCats"></div>
     <div class="listmeta"><span id="pCount"></span><select id="pSort" aria-label="Ordina"><option value="name">Nome A–Z</option><option value="stock">Giacenza più bassa</option><option value="recent">Modificati di recente</option><option value="value">Valore più alto</option></select></div>
@@ -148,8 +149,23 @@
     </div>
 
     <div class="card stack">
+      <h3>Negozio online</h3>
+      <p class="muted small">I clienti aprono il link del negozio e camminano tra gli scaffali con un personaggio. Vedono solo i prodotti che segni <b>In vendita nel negozio online</b>, una volta sola e senza quantità.</p>
+      <p class="small" id="pubCount"></p>
+      <p class="tiny muted" id="pubState"></p>
+      <div class="two"><button class="btn primary" id="pubSetup" type="button">Collega il negozio</button><button class="btn" id="pubOpen" type="button">Apri il negozio</button></div>
+      <button class="btn" id="pubNow" type="button" hidden>Aggiorna adesso</button>
+    </div>
+
+    <div class="card stack">
+      <h3>Accesso proprietario</h3>
+      <div class="row"><div class="grow"><b id="authUser">—</b><div class="tiny muted">Nome utente per entrare nel gestionale</div></div></div>
+      <div class="two"><button class="btn" id="credBtn" type="button">Cambia credenziali</button><button class="btn" id="logoutBtn" type="button">Esci</button></div>
+    </div>
+
+    <div class="card stack">
       <h3>Privacy e sicurezza</h3>
-      <p class="muted small">I tuoi dati restano <b>solo su questo telefono</b>: non vanno su internet e chi apre il link dell'app trova un magazzino vuoto, il suo. Per proteggerli anche da chi prende in mano il telefono, attiva il PIN.</p>
+      <p class="muted small">Il magazzino (quantità, costi, vendite, codici) resta <b>solo su questo telefono</b>. Nel negozio online vanno soltanto foto, nome, prezzo e varianti dei prodotti che metti in vendita. Per proteggere il gestionale anche da chi prende in mano il telefono, attiva il PIN.</p>
       <div class="row"><div class="grow"><b>Blocco con PIN</b><div class="tiny muted" id="pinState">Non attivo</div></div><button class="btn sm" id="pinBtn" type="button">Imposta PIN</button></div>
       <label class="field" id="lockAfterRow"><span>Chiedi il PIN</span><select id="sLockAfter"><option value="0">Ogni volta che riapri l'app</option><option value="1">Dopo 1 minuto fuori dall'app</option><option value="5">Dopo 5 minuti fuori dall'app</option><option value="15">Dopo 15 minuti fuori dall'app</option></select></label>
       <button class="btn" id="lockNow" type="button">Blocca adesso</button>
@@ -235,20 +251,25 @@
   </div>
 </div>
 
+<div class="auth" id="auth" hidden></div>
+
 <input type="file" id="photoShot" accept="image/*" capture="environment" hidden>
 <input type="file" id="photoPick" accept="image/*" hidden>
 <div id="sheets"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="js/core.js?v=1.1.1"></script>
-<script src="js/store.js?v=1.1.1"></script>
-<script src="js/scanner.js?v=1.1.1"></script>
-<script src="js/codes.js?v=1.1.1"></script>
-<script src="js/app.js?v=1.1.1"></script>
-<script src="js/products.js?v=1.1.1"></script>
-<script src="js/views.js?v=1.1.1"></script>
-<script src="js/io.js?v=1.1.1"></script>
-<script src="js/lock.js?v=1.1.1"></script>
-<script src="js/main.js?v=1.1.1"></script>
+<script src="js/core.js?v=1.2.0"></script>
+<script src="js/store.js?v=1.2.0"></script>
+<script src="js/zones.js?v=1.2.0"></script>
+<script src="js/scanner.js?v=1.2.0"></script>
+<script src="js/codes.js?v=1.2.0"></script>
+<script src="js/app.js?v=1.2.0"></script>
+<script src="js/products.js?v=1.2.0"></script>
+<script src="js/views.js?v=1.2.0"></script>
+<script src="js/io.js?v=1.2.0"></script>
+<script src="js/lock.js?v=1.2.0"></script>
+<script src="js/auth.js?v=1.2.0"></script>
+<script src="js/publish.js?v=1.2.0"></script>
+<script src="js/main.js?v=1.2.0"></script>
 </body>
 </html>
